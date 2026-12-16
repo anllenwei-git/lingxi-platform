@@ -22,7 +22,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
 };
 function send(res, code, data, type) {
-  res.writeHead(code, { 'Content-Type': type || 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+  res.writeHead(code, { 'Content-Type': type || 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
   if (Buffer.isBuffer(data)) return res.end(data);
   res.end(typeof data === 'string' ? data : JSON.stringify(data));
 }
