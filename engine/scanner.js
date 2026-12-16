@@ -92,6 +92,68 @@ async function autoLogin(page, username, password, attrs) {
   }
 }
 
+// 自动探索：登录后沿菜单/导航逐页点击，把其它页面的元素也合并进扫描清单
+// 只点菜单类元素（不碰业务按钮），跳过删除/退出等破坏性入口
+async function autoExplore(page, attrs, elements, cfg = {}) {
+  const maxPages = Math.min(cfg.maxPages || 16, 24);
+  const NAV_SEL = '.el-menu-item, .el-sub-menu__title, .ant-menu-item, .ant-menu-submenu-title, [role="menuitem"], nav a, aside a, .sidebar a';
+  const UNSAFE = /删除|清空|重置|退出|注销|登出|logout|sign\s*out|delete|remove|批量/i;
+  const log = [];
+  const pages = [];
+  const visited = new Set();
+  const seenUrls = new Set();
+  let shotIdx = 0;
+
+  const listNav = () => page.evaluate(sel => {
+    const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    const items = Array.from(document.querySelectorAll(sel)).filter(vis);
+    items.forEach((el, i) => el.setAttribute('data-lx-nav', String(i)));
+    return items.map((el, i) => ({
+      idx: i,
+      text: (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24),
+      sub: /sub-menu__title|submenu-title/.test(String(el.className || '')),
+    }));
+  }, NAV_SEL).catch(() => []);
+
+  for (let round = 0; round < maxPages * 4 && pages.length < maxPages; round++) {
+    const items = await listNav();
+    const next = items.find(it => it.text && !UNSAFE.test(it.text) && !visited.has(it.text));
+    if (!next) break;
+    visited.add(next.text);
+    try {
+      await page.locator(`[data-lx-nav="${next.idx}"]`).first().click({ timeout: 3500 });
+      await page.waitForTimeout(450);
+      if (next.sub) {
+        log.push(`展开菜单 · ${next.text}`);
+        continue;
+      }
+      try { await page.waitForLoadState('networkidle', { timeout: 2500 }); } catch {}
+      await page.waitForTimeout(350);
+      const more = await locator.scanElements(page, attrs);
+      let added = 0;
+      const byKey = new Map(elements.map(e => [e.primary, e]));
+      more.forEach(e => { if (!byKey.has(e.primary)) added++; byKey.set(e.primary, e); });
+      elements = Array.from(byKey.values());
+      let pathname = '';
+      try { pathname = new URL(page.url()).pathname; } catch {}
+      if (seenUrls.has(pathname) && added === 0) {
+        log.push(`跳过重复页面 · ${next.text} → ${pathname}`);
+        continue;
+      }
+      seenUrls.add(pathname);
+      shotIdx++;
+      const shotName = `scan-page-${String(shotIdx).padStart(2, '0')}.png`;
+      await page.screenshot({ path: path.join(__dirname, '..', 'screenshots', shotName) }).catch(() => {});
+      pages.push({ title: next.text, url: pathname, elements: more.length, added, screenshot: 'screenshots/' + shotName });
+      log.push(`探索 · ${next.text} → ${pathname}（当前视图 ${more.length} 个元素，新增 ${added}）`);
+    } catch (e) {
+      log.push(`探索跳过 · ${next.text}（${String(e.message || e).split('\n')[0].slice(0, 60)}）`);
+    }
+  }
+  log.push(`自动探索 ${pages.length} 个页面，合并后共 ${elements.length} 个元素`);
+  return { elements, pages, log };
+}
+
 async function scanPage(urlOverride, options = {}) {
   const target = options.target || targetCfg.resolve();
   const url = urlOverride || target.url;
@@ -153,8 +215,17 @@ async function scanPage(urlOverride, options = {}) {
   const probeLog = loginEvidence.map(e => (loginAuto ? '登录(自动识别) · ' : '登录 · ') + e.intent + ' → ' + e.selector);
   if (loginAuto) probeLog.unshift('登录：配置的登录步骤未命中，已按登录表单语义自动识别并登录');
 
+  const shotPath = path.join(__dirname, '..', 'screenshots', 'page-scan.png');
+  fs.mkdirSync(path.dirname(shotPath), { recursive: true });
+  const hasProbe = !!(target.probe && target.probe.length);
+  const exploreCfg = target.explore || {};
+  // 没有配置探测路径时，默认自动探索菜单页面；配置了探测路径时需显式 explore.enabled=true 才叠加
+  const doExplore = exploreCfg.enabled === true || (!hasProbe && exploreCfg.enabled !== false);
+  let exploredPages = [];
+  let landingShotTaken = false;
+
   // 探测式扫描：沿业务路径走一遍，把后续页面才出现的元素也纳入清单
-  if (target.probe && target.probe.length) {
+  if (hasProbe) {
     for (const st of target.probe) {
       try {
         const cands = locator.buildCandidates(st, elements);
@@ -177,11 +248,18 @@ async function scanPage(urlOverride, options = {}) {
       }
     }
   }
+  if (doExplore) {
+    // 落地页截图（默认页）先保存，再自动探索菜单里的其他页面
+    await page.screenshot({ path: shotPath, fullPage: true }).catch(() => {});
+    landingShotTaken = true;
+    await page.waitForTimeout(300);
+    const ex = await autoExplore(page, attrs, elements, exploreCfg);
+    elements = ex.elements;
+    exploredPages = ex.pages;
+    ex.log.forEach(l => probeLog.push(l));
+  }
   probeLog.push(`扫描到 ${elements.length} 个可定位元素`);
-
-  const shotPath = path.join(__dirname, '..', 'screenshots', 'page-scan.png');
-  fs.mkdirSync(path.dirname(shotPath), { recursive: true });
-  await page.screenshot({ path: shotPath, fullPage: true });
+  if (!landingShotTaken) await page.screenshot({ path: shotPath, fullPage: true });
   await browser.close();
   return {
     url,
@@ -190,6 +268,7 @@ async function scanPage(urlOverride, options = {}) {
     screenshot: 'screenshots/page-scan.png',
     scannedAt: new Date().toLocaleString('zh-CN', { hour12: false }),
     probeLog,
+    pages: exploredPages,
     targetName: target.name || '',
     targetMode: target.mode || 'real',
     login: {

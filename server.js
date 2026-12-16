@@ -116,6 +116,7 @@ const server = http.createServer(async (req, res) => {
           elements: scan.elements,
           scannedAt: scan.scannedAt,
           probeLog: scan.probeLog,
+          pages: scan.pages || [],
           login: scan.login,
           targetName: scan.targetName,
           targetMode: scan.targetMode,

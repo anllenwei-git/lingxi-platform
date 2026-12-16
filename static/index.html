@@ -314,6 +314,9 @@ function renderScan(d){
     '<span class="tag gray">'+d.elements.length+' 个可定位元素</span>'+
     '<span class="tag '+(lg.enabled?(lg.success?'g':'r'):'gray')+'">'+(lg.enabled?(lg.success?(lg.auto?'✓ 登录成功（自动识别登录表单）':'✓ 登录成功'):'✗ 登录失败：'+esc(lg.error||'')):'无需登录')+'</span>'+
     '<span class="tag gray">'+esc(d.scannedAt||'')+'</span></div>';
+  if(d.pages&&d.pages.length){
+    h+='<div class="hint" style="margin-top:8px">自动探索页面（'+d.pages.length+'）：'+d.pages.map(p=>'<span class="tag gray" title="'+esc(p.url||'')+'">'+esc(p.title)+(p.added?' +'+p.added:'')+'</span>').join(' ')+'</div>';
+  }
   if(d.probeLog&&d.probeLog.length){
     h+='<details><summary>扫描 / 探测动作（'+d.probeLog.length+'）</summary><div class="hint">'+d.probeLog.map(esc).join('<br>')+'</div></details>';
   }

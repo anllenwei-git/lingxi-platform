@@ -6,6 +6,7 @@
 
 - **意图与实现分离**：人维护中文步骤意图（action / target / value / intent），机器维护执行层（真实定位器、基线、截图、自愈候选），不用直接面对脚本。
 - **同源语义表**：`engine/actions.js` 的 `code()`（编排展示）与 `run()`（真实执行）共用一份定义，杜绝“展示的脚本”和“真正跑的动作”不一致。
+- **扫描后自动探索**：登录成功后若未配置 `probe` 探测路径，扫描器会自动点开侧边栏/导航菜单（Element Plus / Ant Design / `nav a` / `role=menuitem`）逐页访问并合并元素（默认最多 16 页，自动跳过删除/退出等破坏性入口），每页留存 `screenshots/scan-page-NN.png`。可在目标配置里用 `"explore": { "enabled": true, "maxPages": 16 }` 调整；配置了 `probe` 时需显式 `enabled: true` 才叠加自动探索。
 - **真实元素来源**：`engine/scanner.js` 打开真实站点登录并沿探测路径走业务流，抓取多页面 DOM，按 `data-testid > data-test > aria-label > name > placeholder > id` 生成带评分的定位器候选。登录步骤 target 与页面不匹配时，按登录表单语义自动识别账号框 / 密码框 / 登录按钮兜底（需已配置账号密码）。
 - **通用定位 + 自愈降级**：`engine/locator.js` 为每步生成多候选，主定位失效时自动降级命中并记录 `healed`；`css=...` / `xpath=...` 可直接作为 target 兜底。
 - **证据链基线**：每步记录 action / target / value / intent / 执行代码 / 元素文本 / 操作后页面文本 / 截图 / 主定位器 / 候选定位器；用例步骤一旦修改，旧基线自动失效并重录。
