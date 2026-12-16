@@ -132,7 +132,11 @@ async function autoExplore(page, attrs, elements, cfg = {}) {
       const more = await locator.scanElements(page, attrs);
       let added = 0;
       const byKey = new Map(elements.map(e => [e.primary, e]));
-      more.forEach(e => { if (!byKey.has(e.primary)) added++; byKey.set(e.primary, e); });
+      more.forEach(e => {
+        if (byKey.has(e.primary)) return;
+        added++;
+        byKey.set(e.primary, { ...e, page: next.title });
+      });
       elements = Array.from(byKey.values());
       let pathname = '';
       try { pathname = new URL(page.url()).pathname; } catch {}

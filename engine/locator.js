@@ -20,12 +20,20 @@ function collectElementsInPage(attrs) {
     'data-testid': 100, 'data-test': 95, 'aria-label': 80,
     'name': 75, 'placeholder': 60, 'id': 55,
   };
+  const NAV_MENU = '.el-menu-item, .el-sub-menu__title, [role="menuitem"], nav a, .ant-menu-item, .ant-menu-submenu-title';
   const picked = new Set();
   attrs.forEach(a => document.querySelectorAll(`[${a}]`).forEach(el => picked.add(el)));
   document.querySelectorAll('button, a, input, select, textarea, [role="button"]').forEach(el => picked.add(el));
+  // 菜单/导航项也要纳入清单，AI 生成的用例才能先点菜单进入深层页面
+  document.querySelectorAll(NAV_MENU).forEach(el => picked.add(el));
 
   return Array.from(picked).map(el => {
     const tag = el.tagName.toLowerCase();
+    let isMenu = false, isSubMenu = false;
+    try {
+      isMenu = !!(el.matches && el.matches(NAV_MENU));
+      isSubMenu = isMenu && /(sub-menu__title|submenu-title)/.test(String(el.className || ''));
+    } catch (e) {}
     const locators = [];
     attrs.forEach(a => {
       const v = el.getAttribute(a);
@@ -45,8 +53,8 @@ function collectElementsInPage(attrs) {
       });
     }
     const txt = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-    if (txt && txt.length <= 40 && ['button', 'a', 'h1', 'h2', 'span'].includes(tag)) {
-      locators.push({ type: 'text', value: txt, selector: `text=${JSON.stringify(txt)}`, score: 35 });
+    if (txt && txt.length <= 40 && (['button', 'a', 'h1', 'h2', 'span'].includes(tag) || isMenu)) {
+      locators.push({ type: 'text', value: txt, selector: `text=${JSON.stringify(txt)}`, score: isMenu ? 45 : 35 });
     }
     locators.sort((a, b) => b.score - a.score);
 
@@ -56,6 +64,8 @@ function collectElementsInPage(attrs) {
     const visible = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
     return {
       testid: locators[0] ? locators[0].value : '',
+      isMenu: isMenu || undefined,
+      isSubMenu: isSubMenu || undefined,
       tag,
       role: el.getAttribute('role') || '',
       text: txt,
@@ -120,12 +130,43 @@ async function resolveLocator(page, candidates) {
   return null;
 }
 
+// 给 AI 的上下文：按页面分组 + 单独列出菜单导航，让生成的用例能“先点菜单进页面再操作”
 function elementsToPrompt(elements) {
-  return (elements || []).filter(e => e.visible).slice(0, 140).map(e => {
-    const p = e.locators[0];
-    const opt = e.options.length ? ` 可选项=[${e.options.join(', ')}]` : '';
-    return `- ${p ? p.value : e.text} <${e.tag}${e.role ? ' role=' + e.role : ''}> "${e.text}" 定位=${p ? p.selector : ''}${opt}`;
-  }).join('\n');
+  const list = (elements || []).filter(e => e.visible && (e.primaryValue || e.testid || e.text));
+  const menus = [];
+  const seenMenu = new Set();
+  list.forEach(e => {
+    if (!e.isMenu) return;
+    const t = e.primaryValue || e.testid;
+    if (t && t.length <= 16 && !seenMenu.has(t)) { seenMenu.add(t); menus.push({ target: t, sub: !!e.isSubMenu, text: String(e.text || '').replace(/\s+/g, ' ').slice(0, 16) }); }
+  });
+  const fmt = e => {
+    const target = e.primaryValue || e.testid || e.text || '';
+    const opt = e.options && e.options.length ? ` 可选项=[${e.options.slice(0, 12).join(', ')}]` : '';
+    return `- target="${target}" <${e.tag}${e.role ? ' role=' + e.role : ''}> 文本="${String(e.text || '').replace(/\s+/g, ' ').slice(0, 24)}"${opt}`;
+  };
+  const pages = new Map();
+  list.forEach(e => {
+    if (e.isMenu) return;
+    const pg = e.page || '落地页';
+    if (!pages.has(pg)) pages.set(pg, []);
+    pages.get(pg).push(e);
+  });
+  const out = [];
+  if (menus.length) {
+    out.push('【菜单导航（点击可进入对应页面）】');
+    menus.slice(0, 30).forEach(m => out.push(`- target="${m.target}" （${m.sub ? '展开子菜单（只展开，不进入页面）' : '菜单'}：${m.text}）`));
+  }
+  const order = Array.from(pages.keys()).sort((a, b) => (a === '落地页' ? -1 : b === '落地页' ? 1 : 0));
+  let budget = 280;
+  order.forEach(pg => {
+    if (budget <= 0) return;
+    const arr = pages.get(pg);
+    out.push(`【${pg === '落地页' ? '落地页（登录后默认进入，用例从这里开始）' : '页面：' + pg + '（需先点击菜单进入）'}】`);
+    arr.slice(0, Math.min(70, budget)).forEach(e => out.push(fmt(e)));
+    budget -= Math.min(70, arr.length);
+  });
+  return out.join('\n');
 }
 
 module.exports = {
