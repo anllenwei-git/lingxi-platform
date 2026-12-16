@@ -262,7 +262,8 @@ async function loadTarget(){
   $('tgtUrl').value=a.url||'';
   const real=(a.mode||'real')==='real';
   const steps=((a.login)&&a.login.steps)||(TARGET.login&&TARGET.login.steps)||[];
-  const u=steps.find(s=>s.target==='username'),pw=steps.find(s=>s.target==='password');
+  const u=steps.find(s=>s.action==='fill'&&(/^(username|user|account|email|phone|mobile)$/i.test(s.target)||/用户名|账号|帐号|邮箱|手机|用户/.test(s.target)));
+  const pw=steps.find(s=>s.action==='fill'&&(/^(password|pass|pwd)$/i.test(s.target)||/密码|口令/.test(s.target)));
   $('tgtUser').value=u?u.value:'';$('tgtPass').value=pw?pw.value:'';
   $('tgtLogin').checked=!!(TARGET.login&&TARGET.login.enabled);
   $('tgtUser').disabled=!real;$('tgtPass').disabled=!real;
@@ -281,8 +282,9 @@ async function saveTarget(){
   cfg.login=cfg.login||{steps:[]};
   cfg.login.enabled=$('tgtLogin').checked;
   (cfg.login.steps||[]).forEach(s=>{
-    if(s.target==='username') s.value=$('tgtUser').value.trim();
-    if(s.target==='password') s.value=$('tgtPass').value.trim();
+    if(s.action!=='fill') return;
+    if(/^(username|user|account|email|phone|mobile)$/i.test(s.target)||/用户名|账号|帐号|邮箱|手机|用户/.test(s.target)) s.value=$('tgtUser').value.trim();
+    if(/^(password|pass|pwd)$/i.test(s.target)||/密码|口令/.test(s.target)) s.value=$('tgtPass').value.trim();
   });
   await api('/api/target',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});
   $('tgtHint').innerHTML='<span class="tag g">✓ 已保存并清空会话</span>';
@@ -310,7 +312,7 @@ function renderScan(d){
   let h='<div class="btn-bar" style="margin:12px 0">'+
     '<span class="tag b">'+esc(d.targetName||d.url)+'</span>'+
     '<span class="tag gray">'+d.elements.length+' 个可定位元素</span>'+
-    '<span class="tag '+(lg.enabled?(lg.success?'g':'r'):'gray')+'">'+(lg.enabled?(lg.success?'✓ 登录成功':'✗ 登录失败：'+esc(lg.error||'')):'无需登录')+'</span>'+
+    '<span class="tag '+(lg.enabled?(lg.success?'g':'r'):'gray')+'">'+(lg.enabled?(lg.success?(lg.auto?'✓ 登录成功（自动识别登录表单）':'✓ 登录成功'):'✗ 登录失败：'+esc(lg.error||'')):'无需登录')+'</span>'+
     '<span class="tag gray">'+esc(d.scannedAt||'')+'</span></div>';
   if(d.probeLog&&d.probeLog.length){
     h+='<details><summary>扫描 / 探测动作（'+d.probeLog.length+'）</summary><div class="hint">'+d.probeLog.map(esc).join('<br>')+'</div></details>';

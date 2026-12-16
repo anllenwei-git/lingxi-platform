@@ -7,6 +7,11 @@ const path = require('path');
 const CFG_PATH = path.join(__dirname, '..', 'target_config.json');
 const LOCAL_PATH = path.join(__dirname, '..', 'target_config.local.json');
 const CRED_TARGETS = ['username', 'password'];
+// 登录字段语义识别：不要求 target 必须叫 username/password，兼容 用户名/密码 等本地化元素
+const USER_TARGET = /^(username|user|account|email|phone|mobile)$/i;
+const PASS_TARGET = /^(password|pass|pwd)$/i;
+const isUserTarget = t => USER_TARGET.test(String(t || '')) || /用户名|账号|帐号|邮箱|手机|用户/.test(String(t || ''));
+const isPassTarget = t => PASS_TARGET.test(String(t || '')) || /密码|口令/.test(String(t || ''));
 
 function get() {
   try { return JSON.parse(fs.readFileSync(CFG_PATH, 'utf8')); }
@@ -26,13 +31,14 @@ function save(cfg) {
   if (clean.login && Array.isArray(clean.login.steps)) {
     const creds = readLocalCreds();
     clean.login.steps.forEach(s => {
-      if (CRED_TARGETS.includes(s.target) && s.value) creds[s.target] = String(s.value);
+      if (s.action === 'fill' && s.value && isUserTarget(s.target)) creds.username = String(s.value);
+      if (s.action === 'fill' && s.value && isPassTarget(s.target)) creds.password = String(s.value);
     });
     if (Object.keys(creds).length) {
       fs.writeFileSync(LOCAL_PATH, JSON.stringify({ login: { creds } }, null, 2), 'utf8');
     }
     clean.login.steps = clean.login.steps.map(s =>
-      CRED_TARGETS.includes(s.target) ? { ...s, value: '' } : s);
+      (s.action === 'fill' && (isUserTarget(s.target) || isPassTarget(s.target))) ? { ...s, value: '' } : s);
   }
   fs.writeFileSync(CFG_PATH, JSON.stringify(clean, null, 2), 'utf8');
   return clean;
@@ -44,8 +50,12 @@ function applyCreds(t) {
   if (process.env.LX_LOGIN_USER) creds.username = process.env.LX_LOGIN_USER;
   if (process.env.LX_LOGIN_PASS) creds.password = process.env.LX_LOGIN_PASS;
   if (!Object.keys(creds).length) return t;
-  t.login.steps = t.login.steps.map(s =>
-    (CRED_TARGETS.includes(s.target) && creds[s.target] != null) ? { ...s, value: String(creds[s.target]) } : s);
+  t.login.steps = t.login.steps.map(s => {
+    if (s.action !== 'fill') return s;
+    if (isUserTarget(s.target) && creds.username != null) return { ...s, value: String(creds.username) };
+    if (isPassTarget(s.target) && creds.password != null) return { ...s, value: String(creds.password) };
+    return s;
+  });
   return t;
 }
 
@@ -59,4 +69,4 @@ function activeUrl() {
   return t.url || 'http://127.0.0.1:3100/demo';
 }
 
-module.exports = { get, save, resolve, activeUrl };
+module.exports = { get, save, resolve, activeUrl, isUserTarget, isPassTarget };
