@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules/
+
+# 本地模型密钥（真实 key，绝不入库）
+model_config.json
+
+# 本地登录账密覆盖（真实账号密码，绝不入库）
+target_config.local.json
+
+# 运行时生成的证据产物（每次执行会重新生成）
+baseline.json
+screenshots/
+
+# 临时/调试文件
+_test*.json
+_test*.js
+tmp/
+*.log
+.DS_Store
+Thumbs.db

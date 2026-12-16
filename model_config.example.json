@@ -1,0 +1,6 @@
+{
+  "mode": "demo",
+  "baseUrl": "https://api.deepseek.com/v1",
+  "apiKey": "",
+  "model": "deepseek-chat"
+}

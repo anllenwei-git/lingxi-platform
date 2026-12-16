@@ -1,0 +1,21 @@
+{
+  "name": "lingxi-platform",
+  "version": "1.0.0",
+  "description": "灵犀测 · AI 驱动的 Web UI 自动化测试验证平台（真实扫描 / 录制回放 / 证据链 / 自愈）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check engine/runner.js && node --check engine/scanner.js && node --check engine/locator.js && node --check engine/ai.js && node --check engine/actions.js && node --check engine/recorder.js && node --check engine/picker.js && node --check engine/target.js"
+  },
+  "keywords": [
+    "ai-testing",
+    "web-ui-automation",
+    "playwright",
+    "self-healing",
+    "record-replay"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

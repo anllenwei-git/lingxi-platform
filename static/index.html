@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>灵犀测 · 真实站点验证平台 v4</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{--brand:#2f6bff;--brand-bg:#eff6ff;--ink:#1e293b;--ink2:#475569;--muted:#94a3b8;--line:#e8edf4;--bg:#f4f6fa;--green:#059669;--green-bg:#ecfdf5;--red:#dc2626;--red-bg:#fef2f2;--amber:#d97706;--amber-bg:#fffbeb;--purple:#7c3aed;--purple-bg:#f5f3ff;--mono:Consolas,Monaco,monospace}
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--ink)}
+  .top{background:#0e1726;color:#fff;padding:13px 26px;display:flex;align-items:center;gap:12px}
+  .top .mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--brand),#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700}
+  .top .nm{font-size:16px;font-weight:700}.top .ver{font-size:10px;color:#94a3b8;margin-left:4px}
+  .top .sp{flex:1}.top .tag{font-size:10px;background:rgba(255,255,255,.1);padding:4px 10px;border-radius:10px;color:#cbd5e1}
+  .wrap{max-width:1140px;margin:0 auto;padding:20px}
+  .steps{display:flex;gap:6px;margin-bottom:18px}
+  .steps .s{flex:1;background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:11px;color:var(--muted);cursor:pointer;transition:.15s}
+  .steps .s b{display:block;font-size:12px;color:var(--ink);margin-bottom:2px}
+  .steps .s.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-bg)}
+  .panel{display:none}.panel.on{display:block}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+  .card h2{font-size:15px;margin-bottom:4px}.card .sub{font-size:11px;color:var(--muted);margin-bottom:14px}
+  .card h3{font-size:12px;font-weight:700;margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+  .card h3 .bar{width:3px;height:12px;background:var(--brand);border-radius:2px}
+  label{display:block;font-size:11px;color:var(--ink2);margin:10px 0 4px;font-weight:600}
+  input,select{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;font-family:inherit}
+  input[type=checkbox]{width:auto}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .btn{border:none;border-radius:8px;padding:9px 18px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
+  .btn.pri{background:var(--brand);color:#fff}.btn.pri:hover{background:#1e4fd8}
+  .btn.gh{background:#fff;border:1px solid var(--line);color:var(--ink2)}
+  .btn.ok{background:var(--green);color:#fff}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-bar{display:flex;gap:9px;margin-top:16px;align-items:center;flex-wrap:wrap}
+  .hint{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:9px;font-weight:600}
+  .tag.b{background:var(--brand-bg);color:var(--brand)}.tag.g{background:var(--green-bg);color:var(--green)}
+  .tag.a{background:var(--amber-bg);color:var(--amber)}.tag.r{background:var(--red-bg);color:var(--red)}
+  .tag.p{background:var(--purple-bg);color:var(--purple)}.tag.gray{background:#f1f5f9;color:#64748b}
+  .istep{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:7px;font-size:12px;background:#fff}
+  .istep .no{width:22px;height:22px;flex:none;border-radius:6px;background:var(--brand-bg);color:var(--brand);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .istep .act{font-family:var(--mono);font-size:10.5px;color:var(--ink2);background:var(--bg);padding:2px 7px;border-radius:4px;flex:none}
+  .code{background:#0e1726;color:#cbd5e1;border-radius:8px;padding:12px 13px;font-family:var(--mono);font-size:10.5px;line-height:1.7;white-space:pre-wrap;overflow:auto}
+  .loc{font-family:var(--mono);font-size:9.5px;color:var(--purple);word-break:break-all}
+  .case{border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-bottom:10px}
+  .case .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .case .hd .nm{font-size:13px;font-weight:700}
+  .log{background:#0b1220;color:#94a3b8;border-radius:8px;padding:11px;font-family:var(--mono);font-size:10.5px;line-height:1.8;max-height:240px;overflow:auto}
+  .res{border-radius:9px;padding:12px 14px;margin-bottom:12px;font-size:12px}
+  .res.pass{background:var(--green-bg);border:1px solid #a7f3d0;color:#065f46}
+  .res.fail{background:var(--red-bg);border:1px solid #fecaca;color:#991b1b}
+  .metric{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:14px}
+  .metric .m{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px}
+  .metric .m .l{font-size:10px;color:var(--muted)}.metric .m .v{font-size:18px;font-weight:700;margin-top:3px}
+  .loading{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .scan-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:14px}
+  .scan-shot{width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in;background:#fff;max-height:240px;object-fit:contain;object-position:top}
+  table.el{width:100%;border-collapse:collapse;font-size:10px}
+  table.el th{text-align:left;color:var(--muted);font-weight:600;padding:5px 6px;border-bottom:1px solid var(--line)}
+  table.el td{padding:5px 6px;border-bottom:1px solid #f4f6fa;font-family:var(--mono)}
+  table.el td.txt{font-family:inherit;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .elbox{max-height:270px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .ev{border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:8px;background:#fff}
+  .ev .ev-h{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11.5px}
+  .ev .ev-h .no{width:20px;height:20px;flex:none;border-radius:5px;background:var(--brand-bg);color:var(--brand);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .ev .ev-h b{flex:1}
+  .ev .code{font-size:10px;padding:9px 10px;max-height:none}
+  .ev .ev-m{font-size:10px;color:var(--ink2);margin-top:7px;line-height:1.6}
+  .ev .ev-b{display:flex;gap:10px;margin-top:9px;align-items:flex-start;flex-wrap:wrap}
+  .ev img{width:132px;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;background:#fff}
+  .ev .after{font-size:10px;color:var(--muted);line-height:1.7;flex:1;min-width:220px;background:var(--bg);padding:7px 9px;border-radius:6px;max-height:66px;overflow:hidden}
+  #lb{display:none;position:fixed;inset:0;background:rgba(8,15,28,.86);z-index:99;align-items:center;justify-content:center;flex-direction:column;gap:12px;cursor:zoom-out}
+  #lb.on{display:flex}
+  #lb img{max-width:92vw;max-height:84vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  #lb .cap{color:#cbd5e1;font-size:12px}
+  details summary{cursor:pointer;font-size:11px;color:var(--brand);font-weight:600;margin-top:10px}
+  /* 弹窗 */
+  .modal{display:none;position:fixed;inset:0;background:rgba(8,15,28,.55);z-index:200;align-items:flex-start;justify-content:center;padding:40px 20px;overflow:auto}
+  .modal.on{display:flex}
+  .mbox{background:#fff;border-radius:12px;width:800px;max-width:100%;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  .mhd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-size:14px}
+  .mhd .x{cursor:pointer;color:var(--muted);font-size:16px}
+  .mbd{padding:16px 18px;max-height:64vh;overflow:auto}
+  .mft{display:flex;justify-content:flex-end;gap:9px;padding:12px 18px;border-top:1px solid var(--line)}
+  .erow{display:grid;grid-template-columns:22px 82px 1.8fr 0.8fr 1.1fr 22px;gap:6px;align-items:center;margin-bottom:6px}
+  .erow input,.erow select{padding:7px 8px;font-size:11.5px}
+  .erow .no{width:20px;height:20px;border-radius:5px;background:var(--brand-bg);color:var(--brand);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .del{cursor:pointer;color:var(--red);text-align:center;font-size:14px;font-weight:700}
+  .reclist{max-height:260px;overflow:auto;margin-top:10px}
+  .rstep{border:1px solid var(--line);border-radius:7px;padding:8px 10px;margin-bottom:6px;font-size:11.5px;display:flex;gap:8px;align-items:center}
+  .rstep .no{width:20px;height:20px;flex:none;border-radius:5px;background:var(--brand-bg);color:var(--brand);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .mini{padding:4px 7px;font-size:11px;border:1px solid #cbd5e1;border-radius:6px;font-family:inherit;width:100%}
+  .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#0e1726;color:#fff;padding:10px 18px;border-radius:8px;font-size:12px;z-index:500;opacity:0;transition:.2s;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="mark">灵</div><div class="nm">灵犀测</div><div class="ver">真实站点验证平台 v4 · 录制可编辑</div>
+  <div class="sp"></div><div class="tag" id="engineTag">● 引擎就绪</div>
+</div>
+<div class="wrap">
+  <div class="steps">
+    <div class="s on" onclick="tab(0)"><b>① 目标 + 模型</b>真实站点 / Demo 切换</div>
+    <div class="s" onclick="tab(1)"><b>② 扫描 + 生成</b>登录后扫真实 DOM</div>
+    <div class="s" onclick="tab(2)"><b>③ 用例编排</b>真实定位器 + 同源</div>
+    <div class="s" onclick="tab(3)"><b>④ 执行 / 回放</b>自愈 + 证据链</div>
+  </div>
+
+  <!-- 1. 目标与模型配置 -->
+  <div class="panel on" id="p0">
+    <div class="row2">
+      <div class="card">
+        <h2>被测目标</h2><div class="sub">支持真实站点。扫描时自动登录并沿业务路径探测，把后续页面元素也纳入清单。</div>
+        <label>目标模式</label>
+        <select id="tgtMode" onchange="onModeChange()"><option value="real">真实站点</option><option value="builtin">内置 Demo</option></select>
+        <label>目标名称</label><input id="tgtName" placeholder="如 SauceDemo 真实电商站点">
+        <label>目标 URL</label><input id="tgtUrl" placeholder="https://www.saucedemo.com">
+        <div class="row2">
+          <div><label>登录账号</label><input id="tgtUser" placeholder="登录账号"></div>
+          <div><label>登录密码</label><input id="tgtPass" type="password" placeholder="登录密码"></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:7px;margin-top:12px"><input type="checkbox" id="tgtLogin" checked> 扫描前执行登录</label>
+        <div class="btn-bar"><button class="btn pri" onclick="saveTarget()">保存目标配置</button><span class="hint" id="tgtHint" style="margin:0"></span></div>
+        <div class="hint" id="tgtMeta"></div>
+      </div>
+      <div class="card">
+        <h2>AI 模型配置</h2><div class="sub">支持任意 OpenAI 兼容接口。不配就走零成本内置引擎。</div>
+        <div class="row2">
+          <div><label>模式</label><select id="cfgMode"><option value="llm">真实 LLM API</option><option value="demo">演示模式（内置引擎）</option></select></div>
+          <div><label>模型名</label><input id="cfgModel" placeholder="如 deepseek-chat"></div>
+        </div>
+        <label>Base URL</label><input id="cfgBase" placeholder="https://api.deepseek.com/v1">
+        <label>API Key</label><input id="cfgKey" type="password" placeholder="sk-...">
+        <div class="btn-bar"><button class="btn gh" onclick="saveCfg()">保存模型配置</button><span class="hint" id="cfgHint" style="margin:0"></span></div>
+        <div class="hint">演示模式从扫描到的真实元素启发式生成用例，不调用外部 API、不杜撰 target。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 扫描 + 生成 -->
+  <div class="panel" id="p1">
+    <div class="card">
+      <h2>真实页面扫描</h2><div class="sub">打开目标站点 → 执行登录 → 沿探测路径走一遍 → 合并多页面 DOM。每个元素生成带评分的候选定位器。</div>
+      <div class="btn-bar"><button class="btn gh" onclick="scanOnly()" id="scanBtn">⌁ 重新扫描</button><span id="scanStatus"></span></div>
+      <div id="scanResult"></div>
+    </div>
+    <div class="card">
+      <h2>AI 生成精准用例</h2><div class="sub">扫描清单作为真实上下文；target 校验，杜撰元素直接剔除并公示。</div>
+      <div class="btn-bar">
+        <button class="btn pri" onclick="gen(false)" id="genBtn">✦ 生成用例</button>
+        <button class="btn gh" onclick="gen(true)" id="genDemoBtn">用内置引擎生成（快速验证）</button>
+        <button class="btn gh" onclick="newCase()">＋ 新建用例</button>
+        <button class="btn gh" onclick="startRecord()" id="recBtn">● 手动录制页面操作</button>
+        <span id="genStatus"></span>
+      </div>
+      <div class="hint">扫描会遗漏路径时，点「手动录制」在打开的真实浏览器里操作，步骤会实时录下来；生成或录制的用例都可以点「编辑」修改。</div>
+      <div id="genResult"></div>
+    </div>
+  </div>
+
+  <!-- 3. 编排 -->
+  <div class="panel" id="p2">
+    <div class="card">
+      <h2>用例编排 · 意图 / 实现同源</h2><div class="sub">左侧中文步骤人维护；右侧每行代码来自同一份 ACTIONS 表，并绑定扫描到的真实定位器。</div>
+      <div id="compileArea"><div class="hint">请先生成用例。</div></div>
+    </div>
+  </div>
+
+  <!-- 4. 执行 / 回放 -->
+  <div class="panel" id="p3">
+    <div class="card">
+      <h2>真实执行与回放</h2><div class="sub">每条用例执行前自动登录。回放主定位器失效时降级到候选定位器（自愈），全过程留截图。</div>
+      <div class="btn-bar">
+        <button class="btn ok" onclick="run('record',true)" id="runRec">▶ 首次执行（录制基线）</button>
+        <button class="btn pri" onclick="run('replay',false)" id="runRep">⟳ 回放（可见窗口）</button>
+        <button class="btn gh" onclick="run('replay',true)" id="runRepH">⟳ 回放（无头）</button>
+        <button class="btn gh" onclick="showBaseline()">▤ 查看录制基线</button>
+        <button class="btn gh" onclick="resetAll()">重置</button>
+      </div>
+      <div id="baseArea"></div>
+      <div id="runResult"></div>
+    </div>
+  </div>
+</div>
+
+<div id="lb" onclick="this.classList.remove('on')"><img id="lbImg" onclick="event.stopPropagation()"><div class="cap">点击任意处关闭</div></div>
+
+<!-- 用例编辑器 -->
+<div id="editor" class="modal">
+  <div class="mbox">
+    <div class="mhd"><b id="edTitle">编辑用例</b><span class="x" onclick="closeEditor()">✕</span></div>
+    <div class="mbd">
+      <div class="row2">
+        <div><label>用例名称</label><input id="edName" placeholder="如 加购商品并完成结算"></div>
+        <div><label>优先级</label><select id="edPri"><option>P0</option><option>P1</option><option>P2</option></select></div>
+      </div>
+      <label style="margin-top:14px">步骤（action / target / value / 意图）· <span style="color:var(--red)">target 必填</span></label>
+      <datalist id="elList"></datalist>
+      <div id="edSteps"></div>
+      <div class="btn-bar" style="margin-top:10px">
+        <button class="btn gh" onclick="addEdStep()">＋ 添加步骤</button>
+        <span class="hint" style="margin:0">target 写元素定位属性值：data-testid / data-test / aria-label / name / placeholder / id 的值（如 add-to-cart-sauce-labs-backpack），不是 CSS 选择器。可下拉选已扫描元素，或点输入框右侧 ⌖ 在真实页面中点选。保存后自动重编译执行层。</span>
+      </div>
+    </div>
+    <div class="mft">
+      <button class="btn gh" onclick="closeEditor()">取消</button>
+      <button class="btn pri" onclick="saveEditor()">保存并重编译</button>
+    </div>
+  </div>
+</div>
+
+<!-- 手动录制面板 -->
+<div id="recPanel" class="modal">
+  <div class="mbox" style="width:580px">
+    <div class="mhd"><b>● 手动录制页面操作</b><span class="x" onclick="stopRec(true)">✕</span></div>
+    <div class="mbd">
+      <div class="hint" id="recHint"></div>
+      <div id="recSteps" class="reclist"></div>
+      <div class="btn-bar">
+        <button class="btn pri" onclick="stopRec(false)">结束录制并生成用例</button>
+        <button class="btn gh" onclick="stopRec(true)">放弃录制</button>
+        <span id="recCount" class="hint" style="margin:0"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tab(i){
+  document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('on',i===j));
+  document.querySelectorAll('.steps .s').forEach((s,j)=>s.classList.toggle('on',i===j));
+}
+async function api(url,opt){const r=await fetch(url,opt);return r.json()}
+function zoom(src){
+  let u=String(src||'');
+  // this.src 取到的是绝对 URL（http://127.0.0.1:3100/screenshots/...），不能一律当相对路径补 "/"
+  if(!/^(https?:)?\/\//.test(u) && !u.startsWith('/')) u='/'+u;
+  $('lbImg').src=u;
+  $('lb').classList.add('on');
+}
+
+// ── 目标配置 ──────────────────────────────────────────────────
+let TARGET=null;
+function onModeChange(){
+  const m=$('tgtMode').value;
+  const real=m==='real';
+  $('tgtUser').disabled=!real;$('tgtPass').disabled=!real;
+  $('tgtLogin').checked=real;
+  $('tgtUrl').value=real?'https://www.saucedemo.com':'http://127.0.0.1:3100/demo';
+  $('tgtName').value=real?'SauceDemo 真实电商站点':'内置云商城 Demo';
+}
+async function loadTarget(){
+  const d=await api('/api/target');
+  TARGET=d.config;
+  const a=d.active;
+  $('tgtMode').value=a.mode||'real';
+  $('tgtName').value=a.name||'';
+  $('tgtUrl').value=a.url||'';
+  const real=(a.mode||'real')==='real';
+  const steps=((a.login)&&a.login.steps)||(TARGET.login&&TARGET.login.steps)||[];
+  const u=steps.find(s=>s.target==='username'),pw=steps.find(s=>s.target==='password');
+  $('tgtUser').value=u?u.value:'';$('tgtPass').value=pw?pw.value:'';
+  $('tgtLogin').checked=!!(TARGET.login&&TARGET.login.enabled);
+  $('tgtUser').disabled=!real;$('tgtPass').disabled=!real;
+  $('tgtMeta').innerHTML='当前生效：<span class="tag b">'+esc(a.name||'')+'</span> <span class="tag gray">'+esc(a.url||'')+'</span> · 探测路径 '+((a.probe||[]).length)+' 步';
+}
+async function saveTarget(){
+  const m=$('tgtMode').value, real=m==='real';
+  const cfg=JSON.parse(JSON.stringify(TARGET||{}));
+  cfg.mode=m;
+  if(real){
+    cfg.name=$('tgtName').value.trim();cfg.url=$('tgtUrl').value.trim();
+  }else{
+    cfg.builtin=cfg.builtin||{};cfg.builtin.url=$('tgtUrl').value.trim();
+    cfg.builtin.name=$('tgtName').value.trim();
+  }
+  cfg.login=cfg.login||{steps:[]};
+  cfg.login.enabled=$('tgtLogin').checked;
+  (cfg.login.steps||[]).forEach(s=>{
+    if(s.target==='username') s.value=$('tgtUser').value.trim();
+    if(s.target==='password') s.value=$('tgtPass').value.trim();
+  });
+  await api('/api/target',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});
+  $('tgtHint').innerHTML='<span class="tag g">✓ 已保存并清空会话</span>';
+  loadTarget();
+}
+
+function saveCfg(){
+  const body={mode:$('cfgMode').value,baseUrl:$('cfgBase').value.trim(),apiKey:$('cfgKey').value.trim(),model:$('cfgModel').value.trim()};
+  api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(d=>{
+    $('cfgHint').innerHTML='<span class="tag g">✓ 已保存</span>';$('cfgKey').value=d.config.apiKey;
+  });
+}
+function loadCfg(){
+  api('/api/config').then(d=>{
+    $('cfgMode').value=d.mode||'demo';$('cfgBase').value=d.baseUrl||'';
+    $('cfgKey').value=d.apiKey||'';$('cfgModel').value=d.model||'';
+  });
+}
+
+// ── 扫描结果 ──────────────────────────────────────────────────
+let SCAN=null;
+function renderScan(d){
+  SCAN=d; fillElList();
+  const lg=d.login||{};
+  let h='<div class="btn-bar" style="margin:12px 0">'+
+    '<span class="tag b">'+esc(d.targetName||d.url)+'</span>'+
+    '<span class="tag gray">'+d.elements.length+' 个可定位元素</span>'+
+    '<span class="tag '+(lg.enabled?(lg.success?'g':'r'):'gray')+'">'+(lg.enabled?(lg.success?'✓ 登录成功':'✗ 登录失败：'+esc(lg.error||'')):'无需登录')+'</span>'+
+    '<span class="tag gray">'+esc(d.scannedAt||'')+'</span></div>';
+  if(d.probeLog&&d.probeLog.length){
+    h+='<details><summary>扫描 / 探测动作（'+d.probeLog.length+'）</summary><div class="hint">'+d.probeLog.map(esc).join('<br>')+'</div></details>';
+  }
+  h+='<div class="scan-grid" style="margin-top:12px"><div><h3><span class="bar"></span>目标页面真实截图</h3>';
+  h+='<img class="scan-shot" src="/'+esc(d.screenshot)+'" onclick="zoom(this.src)"><div class="hint">点击放大</div></div>';
+  h+='<div><h3><span class="bar" style="background:var(--purple)"></span>DOM 元素 + 候选定位器</h3><div class="elbox"><table class="el"><thead><tr><th>target</th><th>文本</th><th>主定位器</th><th>候选</th></tr></thead><tbody>';
+  d.elements.slice(0,120).forEach(e=>{
+    const p=(e.locators&&e.locators[0])||{};
+    h+='<tr><td title="'+esc(e.testid)+'">'+esc(e.testid||'').slice(0,20)+'</td>'+
+       '<td class="txt" title="'+esc(e.text||'')+'">'+esc((e.text||'').slice(0,16))+'</td>'+
+       '<td class="txt" title="'+esc(p.selector||'')+'"><span class="loc">'+esc((p.selector||'').slice(0,34))+'</span></td>'+
+       '<td>'+((e.locators||[]).length)+'</td></tr>';
+  });
+  h+='</tbody></table></div></div></div>';
+  $('scanResult').innerHTML=h;
+}
+async function scanOnly(){
+  $('scanStatus').innerHTML='<span class="loading"></span> 扫描中…';$('scanBtn').disabled=true;
+  const d=await api('/api/scan',{method:'POST'});
+  $('scanBtn').disabled=false;
+  $('scanStatus').innerHTML=d.ok?'<span class="tag g">✓ 扫描完成</span>':'<span class="tag r">失败</span>';
+  if(d.ok) renderScan(d);
+}
+
+let CASES=[], GEN_META=null;
+async function gen(forceDemo){
+  $('genStatus').innerHTML='<span class="loading"></span> 生成中…';
+  $('genBtn').disabled=true;$('genDemoBtn').disabled=true;
+  const d=await api('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({forceDemo})});
+  $('genBtn').disabled=false;$('genDemoBtn').disabled=false;
+  if(!d.ok){$('genStatus').innerHTML='<span class="tag r">失败</span>';$('genResult').innerHTML='<div class="res fail">'+esc(d.error)+'</div>';return}
+  CASES=d.cases;
+  renderScan(d.scan);
+  const src=d.source==='llm'?'<span class="tag b">真实 LLM · '+esc(d.model)+'</span>':'<span class="tag a">内置引擎 · '+esc(d.model)+'</span>';
+  $('genStatus').innerHTML='<span class="tag g">✓ 生成 '+d.cases.length+' 条</span>';
+  GEN_META='目标：<span class="tag b">'+esc(d.target.name)+'</span> · '+esc(d.target.url)+
+    ' · 登录='+(d.target.login?'是':'否')+' · 探测 '+d.target.probeSteps+' 步<br>来源：'+src+' · 基于 '+d.scan.elementCount+' 个真实元素'+
+    (d.fallback?' <span class="tag r">降级：'+esc(d.fallback)+'</span>':'')+
+    (d.droppedTargets&&d.droppedTargets.length?' <span class="tag r">剔除杜撰：'+esc(d.droppedTargets.join(', '))+'</span>':'<span class="tag g">✓ 无杜撰 target</span>');
+  renderGen();
+}
+
+function renderGen(){
+  let h='';
+  if(GEN_META) h+='<div class="hint" style="margin-top:14px;background:var(--bg);padding:10px;border-radius:8px">'+GEN_META+'</div>';
+  CASES.forEach((c,i)=>{
+    h+='<div class="case"><div class="hd"><div class="nm">'+(i+1)+'. '+esc(c.name)+'</div><div style="display:flex;align-items:center;gap:6px"><span class="tag '+(c.priority==='P0'?'r':'a')+'">'+esc(c.priority)+'</span> <span class="tag gray">'+c.steps.length+' 步</span> <button class="btn gh" style="padding:4px 10px;font-size:11px" onclick="editCase('+i+')">✎ 编辑</button></div></div>';
+    c.steps.forEach(s=>{h+='<div class="istep"><div class="no">'+(s.action==='assert'?'✓':'')+'</div><div style="flex:1">'+esc(s.intent)+'</div><div class="act">'+esc(s.action)+' → '+esc(s.target)+(s.value?' : '+esc(s.value):'')+'</div></div>'});
+    h+='</div>';
+  });
+  if(!CASES.length) h+='<div class="hint">还没有用例：点「生成用例」、或「手动录制页面操作」、或「＋ 新建用例」。</div>';
+  h+='<div class="btn-bar"><button class="btn pri" onclick="tab(2);renderCompile()">查看用例编排 →</button></div>';
+  $('genResult').innerHTML=h;
+}
+
+let saveTimer=null;
+async function renderCompile(){
+  if(!CASES.length){$('compileArea').innerHTML='<div class="hint">请先生成用例。</div>';return}
+  let h='<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">';
+  h+='<div><h3><span class="bar"></span>步骤意图（可直接改 · 改了执行层同步）</h3>';
+  CASES.forEach((c,ci)=>{
+    h+='<div class="case"><div class="hd"><div class="nm">'+esc(c.name)+'</div><span class="tag gray">'+esc(c.priority)+'</span></div>';
+    c.steps.forEach((s,si)=>{
+      h+='<div class="istep" style="flex-wrap:wrap;gap:6px">'+
+        '<div class="no">'+(si+1)+'</div>'+
+        '<select class="mini" style="width:78px" onchange="compileEdit('+ci+','+si+',\'action\',this.value)">'+['click','fill','select','assert'].map(a=>'<option'+(s.action===a?' selected':'')+'>'+a+'</option>').join('')+'</select>'+
+        '<input class="mini" style="width:138px" placeholder="target" value="'+esc(s.target||'')+'" onchange="compileEdit('+ci+','+si+',\'target\',this.value)">'+
+        '<input class="mini" style="width:104px" placeholder="value" value="'+esc(s.value||'')+'" onchange="compileEdit('+ci+','+si+',\'value\',this.value)">'+
+        '<input class="mini" style="flex:1;min-width:130px" placeholder="步骤意图" value="'+esc(s.intent||'')+'" onchange="compileEdit('+ci+','+si+',\'intent\',this.value)">'+
+        '<span class="del" onclick="compileDel('+ci+','+si+')">✕</span>'+
+      '</div>';
+    });
+    h+='</div>';
+  });
+  h+='</div>';
+  h+='<div><h3><span class="bar" style="background:var(--amber)"></span>执行层（自动重编译 · 同源） <span id="syncBadge"></span></h3><div id="execPanel"><div class="hint">加载中…</div></div></div>';
+  h+='</div>';
+  $('compileArea').innerHTML=h;
+  renderExecPanel();
+}
+
+function compileEdit(ci,si,key,val){
+  CASES[ci].steps[si][key]=val;
+  scheduleSave();
+}
+function compileDel(ci,si){
+  CASES[ci].steps.splice(si,1);
+  if(!CASES[ci].steps.length) CASES.splice(ci,1);
+  renderCompile();
+  scheduleSave(true);
+}
+function scheduleSave(instant){
+  const badge=$('syncBadge'); if(badge) badge.innerHTML='<span class="loading"></span> 重编译中…';
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    const d=await api('/api/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cases:CASES})});
+    if(d.ok){
+      CASES=d.cases;
+      renderExecPanel(d.compiled);
+      const b=$('syncBadge'); if(b) b.innerHTML='<span class="tag g">✓ 执行层已同步</span>';
+    }
+  }, instant?0:400);
+}
+
+async function renderExecPanel(compiled){
+  const el=$('execPanel'); if(!el) return;
+  if(!compiled){ const d=await api('/api/compile'); compiled=d.compiled||[]; }
+  let h='';
+  compiled.forEach(c=>{
+    h+='<div class="case"><div class="hd"><div class="nm">'+esc(c.name)+'</div><span class="tag p">'+c.steps.length+' 步</span></div>';
+    c.steps.forEach(st=>{
+      h+='<div class="ev"><div class="ev-h"><span class="no">'+st.index+'</span><b>'+esc(st.actionLabel)+' · '+esc(st.target)+'</b></div>'+
+         (st.intent?'<div class="ev-m" style="margin:0 0 6px">意图：'+esc(st.intent)+'</div>':'')+
+         (st.selector?'<div class="loc">定位器：'+esc(st.selector)+'</div>':'')+
+         '<div class="code">'+esc(st.code)+'</div></div>';
+    });
+    h+='</div>';
+  });
+  h+='<div class="hint">代码由 ACTIONS 表生成，定位器来自真实扫描；执行时调用同一张表的 run()。改左侧任意字段，保存后这里自动重编译。</div>';
+  el.innerHTML=h;
+}
+
+// ── 执行结果 ──────────────────────────────────────────────────
+async function run(mode,headless){
+  const btn=$(mode==='record'?'runRec':(headless?'runRepH':'runRep'));
+  const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="loading"></span> 执行中…';
+  const d=await api('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,headless})});
+  btn.disabled=false;btn.innerHTML=old;
+  if(!d.ok){$('runResult').innerHTML='<div class="res fail">'+esc(d.error)+'</div>';return}
+  const s=d.summary;
+  let h='<div class="metric">'+
+    '<div class="m"><div class="l">用例</div><div class="v">'+s.total+'</div></div>'+
+    '<div class="m"><div class="l">通过</div><div class="v" style="color:var(--green)">'+s.passed+'</div></div>'+
+    '<div class="m"><div class="l">缓存命中</div><div class="v" style="color:var(--brand)">'+s.totalCacheHits+'</div></div>'+
+    '<div class="m"><div class="l">模型调用</div><div class="v" style="color:var(--amber)">'+s.totalModelCalls+'</div></div>'+
+    '<div class="m"><div class="l">handoff</div><div class="v" style="color:var(--red)">'+s.handoffs+'</div></div>'+
+    '<div class="m"><div class="l">自愈</div><div class="v" style="color:var(--purple)">'+s.healed+'</div></div>'+
+    '<div class="m"><div class="l">截图</div><div class="v" style="color:var(--purple)">'+s.totalScreenshots+'</div></div></div>';
+  h+='<div class="btn-bar" style="margin:0 0 12px"><span class="tag b">'+esc(d.target.name)+'</span>'+
+     '<span class="tag '+(d.visible?'g':'gray')+'">'+(d.visible?'● 有头回放：Chrome 窗口可见':'○ 无头执行')+'</span>'+
+     (d.launchFallback?'<span class="tag a">'+esc(d.launchFallback)+'</span>':'')+
+     '<span class="tag gray">'+esc(d.mode)+'</span></div>';
+  d.results.forEach(r=>{
+    h+='<div class="res '+(r.status==='passed'?'pass':'fail')+'"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+(r.status==='passed'?'✓':'✗')+' '+esc(r.name)+'</b><span>'+r.duration+'ms · 命中'+r.cacheHits+' · 模型'+r.modelCalls+' · 自愈'+r.healed+'</span></div>'+
+       (r.error?'<div style="margin-top:6px">'+esc(r.error)+'</div>':'');
+    if(r.evidence&&r.evidence.length){
+      h+='<details open><summary>逐步证据链（'+r.evidence.length+' 条 · 含前置登录）</summary>';
+      r.evidence.forEach(e=>{
+        const isLogin=e.phase==='login';
+        h+='<div class="ev" style="background:#fff;color:var(--ink)"><div class="ev-h"><span class="no">'+(isLogin?'L':e.step)+'</span><b>'+(isLogin?'[前置登录] ':'')+esc(e.intent)+'</b>'+
+           (isLogin?'<span class="tag gray">登录前置</span>':
+            '<span class="tag '+(e.healed?'p':(e.cacheHit?'g':(e.handoff?'a':'gray')))+'">'+(e.healed?'自愈降级':(e.cacheHit?'缓存命中':(e.handoff?'handoff':'首次决策')))+'</span>')+'</div>'+
+           (e.locator?'<div class="loc">实际定位器：'+esc(e.locator.selector)+'</div>':'')+
+           '<div class="code">'+esc(e.code)+'</div>'+
+           '<div class="ev-m">'+esc(e.detail)+(e.anchorReason?' · '+esc(e.anchorReason):'')+'</div>'+
+           (e.screenshot?'<div class="ev-b"><img src="/'+esc(e.screenshot)+'" onclick="zoom(this.src)" title="点击放大">'+
+           '<div class="after"><b>操作前元素：</b>'+esc((e.elementText||'').slice(0,90))+'<br><b>操作后页面：</b>'+esc((e.afterText||'').slice(0,150))+'</div></div>':'')+'</div>';
+      });
+      h+='</details>';
+    }
+    h+='<details><summary>执行日志</summary><div class="log" style="margin-top:8px">'+r.log.map(l=>'<div>'+esc(l)+'</div>').join('')+'</div></details>';
+    h+='</div>';
+  });
+  $('runResult').innerHTML=h;
+}
+
+async function showBaseline(){
+  const d=await api('/api/baseline');
+  let h='<div class="card" style="margin-top:14px;background:var(--brand-bg)"><h3><span class="bar"></span>录制基线 · 共 '+d.entries+' 条（baseline.json）</h3>';
+  const keys=Object.keys(d.baseline);
+  if(!keys.length) h+='<div class="hint">暂无基线，请先执行首次录制。</div>';
+  keys.forEach(k=>{
+    const b=d.baseline[k];
+    h+='<div class="case"><div class="hd"><div class="nm">'+esc(k)+'</div><span class="tag gray">v'+(b.version||1)+' · '+((b.steps||[]).length)+' 步 · '+esc(new Date(b.ts||Date.now()).toLocaleString())+'</span></div>';
+    (b.steps||[]).forEach(s=>{
+      h+='<div class="istep"><div class="no">'+(s.step||'')+'</div><div style="flex:1">'+esc(s.intent||'')+'<div class="loc">'+esc(s.primarySelector||'')+'</div></div>'+
+         '<div class="act">'+esc(s.action)+' → '+esc(s.target)+'</div>'+
+         (s.screenshot?'<img src="/'+esc(s.screenshot)+'" style="width:64px;border-radius:4px;cursor:zoom-in" onclick="zoom(this.src)">':'')+'</div>';
+    });
+    h+='</div>';
+  });
+  h+='</div>';
+  $('baseArea').innerHTML=h;
+}
+function resetAll(){api('/api/reset',{method:'POST'}).then(()=>{CASES=[];$('genResult').innerHTML='';$('scanResult').innerHTML='';$('runResult').innerHTML='';$('baseArea').innerHTML='';$('compileArea').innerHTML='<div class="hint">请先生成用例。</div>';tab(0)})}
+
+// ── 用例编辑器（编辑 / 新建）──────────────────────────────────
+let ED=null;
+function editCase(i){ openEditor(JSON.parse(JSON.stringify(CASES[i])), i); }
+function newCase(){ openEditor({name:'新建用例',priority:'P1',steps:[{action:'click',target:'',value:'',intent:''}]}, -1); }
+function openEditor(data, idx){
+  ED={idx, data};
+  if(!ED.data.steps||!ED.data.steps.length) ED.data.steps=[{action:'click',target:'',value:'',intent:''}];
+  $('edTitle').textContent = idx>=0 ? '编辑用例' : '新建用例';
+  $('edName').value = ED.data.name||'';
+  $('edPri').value = ED.data.priority||'P1';
+  fillElList();
+  renderEdSteps();
+  $('editor').classList.add('on');
+}
+let pickTimer=null, pickIdx=-1;
+function stopPick(){
+  if(pickTimer){ clearInterval(pickTimer); pickTimer=null; }
+  api('/api/pick/stop',{method:'POST'});
+}
+async function pickTarget(i){
+  if(pickTimer){ toast('浏览器已打开：先操作进入目标页面，再点页面顶部「开始拾取」按钮后点选元素'); return; }
+  pickIdx=i;
+  const d=await api('/api/pick/start',{method:'POST'});
+  if(!d.ok){ alert('拾取启动失败：'+(d.error||'')); return; }
+  toast('浏览器已打开：先正常操作进入目标页面，再点页面顶部「开始拾取」按钮，然后点击目标元素');
+  pickTimer=setInterval(async()=>{
+    const s=await api('/api/pick/status');
+    if(s.picked && s.picked.target){
+      clearInterval(pickTimer); pickTimer=null;
+      if(ED && ED.data.steps[pickIdx]){
+        ED.data.steps[pickIdx].target=s.picked.target;
+        if(!(ED.data.steps[pickIdx].intent||'').trim()) ED.data.steps[pickIdx].intent='点击 '+(s.picked.text||s.picked.target);
+        renderEdSteps();
+        toast('已拾取 target：'+s.picked.target);
+      }
+      await api('/api/pick/stop',{method:'POST'});
+    } else if(!s.active){
+      clearInterval(pickTimer); pickTimer=null;
+    }
+  },800);
+}
+function closeEditor(){ stopPick(); $('editor').classList.remove('on'); ED=null; }
+function renderEdSteps(){
+  let h='';
+  ED.data.steps.forEach((s,i)=>{
+    h+='<div class="erow">'+
+      '<div class="no">'+(i+1)+'</div>'+
+      '<select onchange="edSet('+i+',\'action\',this.value)">'+['click','fill','select','assert'].map(a=>'<option'+(s.action===a?' selected':'')+'>'+a+'</option>').join('')+'</select>'+
+      '<div style="display:flex;gap:4px"><input list="elList" placeholder="target（必填）" value="'+esc(s.target||'')+'" oninput="edSet('+i+',\'target\',this.value)" style="min-width:0;flex:1"><button type="button" class="btn gh" style="padding:0 7px;font-size:12px;flex:none" title="打开真实页面，先操作进入目标页面，再点顶部「开始拾取」后点选元素" onclick="pickTarget('+i+')">⌖</button></div>'+
+      '<input placeholder="value" value="'+esc(s.value||'')+'" oninput="edSet('+i+',\'value\',this.value)">'+
+      '<input placeholder="意图描述" value="'+esc(s.intent||'')+'" oninput="edSet('+i+',\'intent\',this.value)">'+
+      '<div class="del" onclick="delEdStep('+i+')">✕</div></div>';
+  });
+  $('edSteps').innerHTML=h;
+}
+function edSet(i,k,v){ ED.data.steps[i][k]=v; }
+function addEdStep(){
+  ED.data.steps.push({action:'click',target:'',value:'',intent:''});
+  renderEdSteps();
+  const rows=$('edSteps').querySelectorAll('.erow');
+  const last=rows[rows.length-1];
+  if(last){ const inp=last.querySelector('input'); if(inp) inp.focus(); }
+}
+function delEdStep(i){ ED.data.steps.splice(i,1); if(!ED.data.steps.length) ED.data.steps.push({action:'click',target:'',value:'',intent:''}); renderEdSteps(); }
+async function saveEditor(){
+  if(!ED) return;
+  const raw=ED.data.steps||[];
+  if(!raw.length){ alert('至少需要一个步骤'); return; }
+  const emptyIdx=raw.findIndex(s=>!(s.target||'').trim());
+  if(emptyIdx>=0){
+    alert('第 '+(emptyIdx+1)+' 步还没有填 target（元素名）。\n请补全 target，或点该行的 ✕ 删除这一步后再保存。');
+    const rows=$('edSteps').querySelectorAll('.erow');
+    const row=rows[emptyIdx];
+    if(row){ const inp=row.querySelector('input'); if(inp) inp.focus(); }
+    return;
+  }
+  const steps=raw.map(s=>({
+    action:s.action, target:s.target.trim(), value:s.value||'',
+    intent:(s.intent||'').trim()||(s.action+' '+s.target)
+  }));
+  const data={name:($('edName').value.trim()||'未命名用例'),priority:$('edPri').value,steps};
+  const next=CASES.map(c=>JSON.parse(JSON.stringify(c)));
+  if(ED.idx>=0) next[ED.idx]=data; else next.push(data);
+  const d=await api('/api/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cases:next})});
+  if(!d.ok){ alert('保存失败：'+(d.error||'')); return; }
+  CASES=d.cases;
+  stopPick();
+  ED=null;
+  $('editor').classList.remove('on');
+  renderGen();
+  if($('p2').classList.contains('on')) renderCompile();
+  if($('p3').classList.contains('on')) $('runResult').innerHTML='<div class="hint">用例已更新，请重新执行。</div>';
+  toast('✓ 已保存并重编译：'+CASES.length+' 条用例 / '+CASES.reduce((a,c)=>a+c.steps.length,0)+' 步');
+}
+
+function fillElList(){
+  const dl=$('elList'); if(!dl) return;
+  const els=(SCAN&&SCAN.elements)||[];
+  dl.innerHTML=els.slice(0,200).map(e=>'<option value="'+esc(e.testid||'')+'">'+esc((e.text||'').slice(0,28))+'</option>').join('');
+}
+function toast(msg){
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
+  t.textContent=msg; t.className='toast on';
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>{ t.className='toast'; },2200);
+}
+
+// ── 手动录制 ─────────────────────────────────────────────────
+let recTimer=null;
+async function startRecord(){
+  $('recBtn').disabled=true; $('recBtn').innerHTML='<span class="loading"></span> 启动录制…';
+  const d=await api('/api/record/start',{method:'POST'});
+  $('recBtn').disabled=false; $('recBtn').innerHTML='● 手动录制页面操作';
+  if(!d.ok){ alert('录制启动失败：'+(d.error||'')); return; }
+  $('recHint').innerHTML='已打开 Chrome 并自动登录 <b>'+esc(d.name||'')+'</b>。请在浏览器窗口里手动操作页面（点击 / 输入 / 选择），步骤会实时出现在下面。操作完成后点「结束录制并生成用例」。';
+  $('recSteps').innerHTML=''; $('recCount').textContent='等待操作…';
+  $('recPanel').classList.add('on');
+  recTimer=setInterval(pollRec,1000);
+  pollRec();
+}
+async function pollRec(){
+  const d=await api('/api/record/status');
+  if(!d.ok||!d.active){ if(recTimer){clearInterval(recTimer);recTimer=null;} return; }
+  $('recCount').textContent='已录制 '+d.count+' 步';
+  $('recSteps').innerHTML=(d.steps&&d.steps.length)?d.steps.map((s,i)=>
+    '<div class="rstep"><div class="no">'+(i+1)+'</div><div style="flex:1">'+esc(s.intent)+'</div><span class="tag gray">'+esc(s.action)+' → '+esc(s.target)+'</span></div>'
+  ).join(''):'<div class="hint">等待操作…</div>';
+}
+async function stopRec(discard){
+  if(recTimer){clearInterval(recTimer);recTimer=null;}
+  $('recPanel').classList.remove('on');
+  const d=await api('/api/record/stop',{method:'POST'});
+  if(discard) return;
+  if(!d.ok||!d.steps||!d.steps.length){ alert('没有录到步骤，请重试'); return; }
+  openEditor({name:'手动录制用例',priority:'P1',steps:d.steps}, -1);
+}
+
+async function loadCases(){
+  const d=await api('/api/cases');
+  if(d.ok&&d.cases&&d.cases.length){ CASES=d.cases; renderGen(); }
+}
+loadCfg();loadTarget();loadCases();
+</script>
+</body>
+</html>

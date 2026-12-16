@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>云商城 · 会员中心（被测 Demo）</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:"Microsoft YaHei",sans-serif;background:#f5f7fa;color:#1e293b}
+  header{background:#fff;border-bottom:1px solid #e8edf4;padding:14px 32px;display:flex;align-items:center;gap:12px}
+  header .logo{font-size:18px;font-weight:700;color:#2f6bff}
+  header .sp{flex:1}
+  header .user{font-size:13px;color:#475569}
+  .wrap{max-width:960px;margin:28px auto;padding:0 20px}
+  .card{background:#fff;border:1px solid #e8edf4;border-radius:12px;padding:22px;margin-bottom:18px}
+  h2{font-size:16px;margin-bottom:14px}
+  .plan{display:flex;gap:14px;margin-bottom:16px}
+  .opt{border:2px solid #e2e8f0;border-radius:10px;padding:14px 18px;cursor:pointer;flex:1;transition:.15s}
+  .opt.sel{border-color:#2f6bff;background:#eff6ff}
+  .opt .nm{font-weight:700;font-size:14px}
+  .opt .pr{color:#475569;font-size:12px;margin-top:4px}
+  .btn{background:#2f6bff;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:13px;font-weight:600;cursor:pointer}
+  .btn:hover{background:#1e4fd8}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .field{margin:12px 0}
+  .field label{display:block;font-size:12px;color:#64748b;margin-bottom:5px}
+  .field input,.field select{width:100%;max-width:320px;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;font-family:inherit}
+  .hint{font-size:11px;color:#94a3b8;margin-top:8px}
+  .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#059669;color:#fff;padding:12px 22px;border-radius:8px;font-size:13px;display:none;z-index:9}
+  .toast.err{background:#dc2626}
+  .status{display:inline-block;padding:4px 12px;border-radius:12px;background:#f1f5f9;color:#475569;font-size:12px;font-weight:600}
+  .status.pro{background:#ecfdf5;color:#059669}
+  .invoice{margin-top:14px;padding:14px;border:1px dashed #cbd5e1;border-radius:8px;background:#fbfcfe;font-size:13px;line-height:1.9}
+  .invoice .row{display:flex;justify-content:space-between;max-width:400px}
+  .errbox{margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#dc2626;font-size:12px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">云商城</div>
+  <div class="sp"></div>
+  <div class="user" data-testid="current-user">您好，测试用户</div>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h2>会员套餐</h2>
+    <p style="font-size:12px;color:#64748b;margin-bottom:14px">当前状态：<span class="status" data-testid="member-status">免费用户</span></p>
+    <div class="plan">
+      <div class="opt sel" data-testid="plan-free" onclick="pick('free')"><div class="nm">免费版</div><div class="pr">¥0 / 月</div></div>
+      <div class="opt" data-testid="plan-pro" onclick="pick('pro')"><div class="nm">Pro 版</div><div class="pr">¥30 / 月</div></div>
+    </div>
+    <button class="btn" data-testid="upgrade-btn" onclick="upgrade()">升级套餐</button>
+    <div class="errbox" data-testid="error-msg" role="alert">支付失败，请检查支付方式后重试。</div>
+    <div class="hint">提示：卡片号填 0000 会触发支付失败（用于异常场景测试）</div>
+  </div>
+
+  <div class="card" id="payPanel" data-testid="pay-panel" style="display:none">
+    <h2>确认支付</h2>
+    <div class="field"><label>公司名称</label>
+      <select data-testid="company-select" id="company" onchange="onCompany(this.value)">
+        <option value="">请选择</option>
+        <option value="深圳">深圳</option><option value="北京">北京</option><option value="上海">上海</option>
+      </select>
+    </div>
+    <div class="field"><label>地区</label>
+      <select data-testid="region-select" id="region">
+        <option value="">请先选择公司</option>
+      </select>
+    </div>
+    <div class="field"><label>银行卡号</label>
+      <input data-testid="card-input" id="card" value="4242 4242 4242 4242">
+    </div>
+    <button class="btn" data-testid="pay-btn" onclick="pay()">确认支付</button>
+  </div>
+
+  <div class="card" id="invoicePanel" data-testid="invoice-panel" style="display:none">
+    <h2>发票预览</h2>
+    <div class="invoice" data-testid="invoice-preview">
+      <div class="row"><span>套餐</span><b data-testid="invoice-plan">Pro 版</b></div>
+      <div class="row"><span>账期</span><span>本月剩余 15 天 / 共 30 天</span></div>
+      <div class="row"><span>按比例金额</span><b data-testid="invoice-amount">¥15.00</b></div>
+    </div>
+  </div>
+</div>
+<div class="toast" data-testid="toast" id="toast"></div>
+
+<script>
+let plan='free';
+function pick(p){
+  plan=p;
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel'));
+  document.querySelector('[data-testid="plan-"+p]').classList.add('sel');
+}
+function upgrade(){
+  document.querySelector('[data-testid="error-msg"]').style.display='none';
+  document.getElementById('payPanel').style.display='block';
+  document.getElementById('payPanel').scrollIntoView({behavior:'smooth'});
+}
+function onCompany(v){
+  const r=document.getElementById('region');r.innerHTML='';
+  const map={'深圳':['南山区','福田区'],'北京':['海淀区','朝阳区'],'上海':['浦东新区','徐汇区']};
+  (map[v]||[]).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;r.appendChild(o)});
+}
+function show(msg,err){const t=document.getElementById('toast');t.textContent=msg;t.className='toast'+(err?' err':'');t.style.display='block';setTimeout(()=>t.style.display='none',3000)}
+function pay(){
+  const card=document.getElementById('card').value.replace(/\s/g,'');
+  if(card==='0000'){
+    document.querySelector('[data-testid="error-msg"]').style.display='block';
+    show('支付失败',true);return;
+  }
+  if(plan!=='pro'){show('请先选择 Pro 版',true);return}
+  document.querySelector('[data-testid="member-status"]').textContent='Pro 会员';
+  document.querySelector('[data-testid="member-status"]').classList.add('pro');
+  document.getElementById('invoicePanel').style.display='block';
+  show('升级成功');
+}
+</script>
+</body>
+</html>

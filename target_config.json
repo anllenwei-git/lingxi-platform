@@ -1,0 +1,31 @@
+{
+  "mode": "real",
+  "name": "SauceDemo 真实电商站点",
+  "url": "https://www.saucedemo.com",
+  "attrs": ["data-testid", "data-test", "aria-label", "name", "placeholder", "id"],
+  "login": {
+    "enabled": true,
+    "steps": [
+      { "action": "fill", "target": "username", "value": "", "intent": "填写用户名" },
+      { "action": "fill", "target": "password", "value": "", "intent": "填写密码" },
+      { "action": "click", "target": "login-button", "intent": "点击登录按钮" }
+    ]
+  },
+  "probe": [
+    { "action": "click", "target": "add-to-cart-sauce-labs-backpack", "intent": "探测：加购背包" },
+    { "action": "click", "target": "shopping-cart-link", "intent": "探测：进入购物车" },
+    { "action": "click", "target": "checkout", "intent": "探测：进入结账" },
+    { "action": "fill", "target": "firstName", "value": "Probe", "intent": "探测：填写名" },
+    { "action": "fill", "target": "lastName", "value": "User", "intent": "探测：填写姓" },
+    { "action": "fill", "target": "postalCode", "value": "518000", "intent": "探测：填写邮编" },
+    { "action": "click", "target": "continue", "intent": "探测：继续到概览" },
+    { "action": "click", "target": "finish", "intent": "探测：提交订单" },
+    { "action": "click", "target": "back-to-products", "intent": "探测：返回商品页" }
+  ],
+  "builtin": {
+    "name": "内置云商城 Demo",
+    "url": "http://127.0.0.1:3100/demo",
+    "attrs": ["data-testid", "aria-label", "placeholder"],
+    "login": { "enabled": false, "steps": [] }
+  }
+}
