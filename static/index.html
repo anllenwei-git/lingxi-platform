@@ -315,7 +315,7 @@ function renderScan(d){
     '<span class="tag '+(lg.enabled?(lg.success?'g':'r'):'gray')+'">'+(lg.enabled?(lg.success?(lg.auto?'✓ 登录成功（自动识别登录表单）':'✓ 登录成功'):'✗ 登录失败：'+esc(lg.error||'')):'无需登录')+'</span>'+
     '<span class="tag gray">'+esc(d.scannedAt||'')+'</span></div>';
   if(d.pages&&d.pages.length){
-    h+='<div class="hint" style="margin-top:8px">自动探索页面（'+d.pages.length+'）：'+d.pages.map(p=>'<span class="tag gray" title="'+esc(p.url||'')+'">'+esc(p.title)+(p.added?' +'+p.added:'')+'</span>').join(' ')+'</div>';
+    h+='<div class="hint" style="margin-top:8px">自动探索页面（'+d.pages.length+'）：'+d.pages.map(p=>'<span class="tag gray" title="'+esc((p.path||p.url||'')+' · '+(p.count||0)+' 元素')+'">'+esc(p.title)+(p.isLanding?' · 落地页':'')+(p.count?' '+p.count+'元素':'')+'</span>').join(' ')+'</div>';
   }
   if(d.probeLog&&d.probeLog.length){
     h+='<details><summary>扫描 / 探测动作（'+d.probeLog.length+'）</summary><div class="hint">'+d.probeLog.map(esc).join('<br>')+'</div></details>';
@@ -354,6 +354,9 @@ async function gen(forceDemo){
   $('genStatus').innerHTML='<span class="tag g">✓ 生成 '+d.cases.length+' 条</span>';
   GEN_META='目标：<span class="tag b">'+esc(d.target.name)+'</span> · '+esc(d.target.url)+
     ' · 登录='+(d.target.login?'是':'否')+' · 探测 '+d.target.probeSteps+' 步<br>来源：'+src+' · 基于 '+d.scan.elementCount+' 个真实元素'+
+    (d.expected?' · 计划 '+d.expected+' 条 / '+d.batches+' 批':'')+
+    (d.coverage&&Object.keys(d.coverage).length?' · 页面覆盖 '+Object.values(d.coverage).filter(v=>v>0).length+'/'+Object.keys(d.coverage).length:'')+
+    (d.warnings&&d.warnings.length?' <span class="tag r">批次异常：'+esc(d.warnings.slice(0,3).join('；'))+'</span>':'')+
     (d.fallback?' <span class="tag r">降级：'+esc(d.fallback)+'</span>':'')+
     (d.droppedTargets&&d.droppedTargets.length?' <span class="tag r">剔除杜撰：'+esc(d.droppedTargets.join(', '))+'</span>':'<span class="tag g">✓ 无杜撰 target</span>');
   renderGen();

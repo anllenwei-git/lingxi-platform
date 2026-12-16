@@ -6,7 +6,10 @@
 
 - **意图与实现分离**：人维护中文步骤意图（action / target / value / intent），机器维护执行层（真实定位器、基线、截图、自愈候选），不用直接面对脚本。
 - **同源语义表**：`engine/actions.js` 的 `code()`（编排展示）与 `run()`（真实执行）共用一份定义，杜绝“展示的脚本”和“真正跑的动作”不一致。
-- **扫描后自动探索**：登录成功后若未配置 `probe` 探测路径，扫描器会自动点开侧边栏/导航菜单（Element Plus / Ant Design / `nav a` / `role=menuitem`）逐页访问并合并元素（默认最多 16 页，自动跳过删除/退出等破坏性入口），每页留存 `screenshots/scan-page-NN.png`。可在目标配置里用 `"explore": { "enabled": true, "maxPages": 16 }` 调整；配置了 `probe` 时需显式 `enabled: true` 才叠加自动探索。
+- **扫描后自动探索**：登录成功后若未配置 `probe` 探测路径，扫描器会自动点开侧边栏/导航菜单（Element Plus / Ant Design / `nav a` / 子菜单先展开再进入）逐页访问，**每页保存独立元素快照**（默认最多 20 页，自动跳过删除/退出等破坏性入口，同一路径只取一次），每页留存 `screenshots/scan-page-NN.png`。可在目标配置里用 `"explore": { "enabled": true, "maxPages": 20 }` 调整；配置了 `probe` 时需显式 `enabled: true` 才叠加自动探索。
+- **语义化扫描**：`engine/locator.js` 过滤 `<col>` / SVG / 动态 `el-id-*` / 顶栏用户菜单等噪音；为输入框关联 `label + 必填` 生成语义定位器，采集标题、表头列名、标签页、空状态文案（target 带前缀：`标题:xxx` / `表头:xxx` / `标签页:xxx` / `文本:xxx`，与同名输入框区分且适合断言），并跳过统计数字等动态值。
+- **安全弹窗采集**：`engine/scanner.js` 在每页从当前页快照里找「新建/新增/添加/创建」类按钮点开弹窗，抓取弹窗内字段（label/必填/占位）后关闭，不提交；弹窗元素标记 `弹窗` 供 AI 先点打开按钮再操作。
+- **按页分批 + 覆盖补生成**：`engine/ai.js` 将页面按预算分批并发调用 LLM（每页 1~2 条：有输入/弹窗的页出主流程 + 校验各 1 条），每条带 `page` 字段；生成后校验每页覆盖，漏页/缺条数自动定向补生成（最多 2 轮），并对 LLM 返回的 JSON 做宽松修复（裸换行、中文引号、尾随逗号）。
 - **真实元素来源**：`engine/scanner.js` 打开真实站点登录并沿探测路径走业务流，抓取多页面 DOM，按 `data-testid > data-test > aria-label > name > placeholder > id` 生成带评分的定位器候选。登录步骤 target 与页面不匹配时，按登录表单语义自动识别账号框 / 密码框 / 登录按钮兜底（需已配置账号密码）。
 - **通用定位 + 自愈降级**：`engine/locator.js` 为每步生成多候选，主定位失效时自动降级命中并记录 `healed`；`css=...` / `xpath=...` 可直接作为 target 兜底。
 - **证据链基线**：每步记录 action / target / value / intent / 执行代码 / 元素文本 / 操作后页面文本 / 截图 / 主定位器 / 候选定位器；用例步骤一旦修改，旧基线自动失效并重录。

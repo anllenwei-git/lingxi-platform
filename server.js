@@ -33,6 +33,14 @@ function jsonBody(req) {
     req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } });
   });
 }
+// 返回给前端的页面摘要（不带上百个 raw 元素，避免响应过大）
+function pageSummary(pages) {
+  return (pages || []).map(p => ({
+    title: p.title, url: p.url || p.path || '', path: p.path || '', isLanding: !!p.isLanding,
+    count: p.count || (Array.isArray(p.elements) ? p.elements.length : 0),
+    added: p.added || 0, screenshot: p.screenshot || '',
+  }));
+}
 function serveStatic(res, file) {
   if (!fs.existsSync(file)) return send(res, 404, { error: 'not found' });
   send(res, 200, fs.readFileSync(file), MIME[path.extname(file)] || 'application/octet-stream');
@@ -85,7 +93,7 @@ const server = http.createServer(async (req, res) => {
       const t = targetCfg.resolve();
       const scan = await scanner.scanPage(null, { target: t });
       session.scan = scan;
-      return send(res, 200, { ok: true, ...scan });
+      return send(res, 200, { ok: true, ...scan, pages: pageSummary(scan.pages) });
     }
 
     // ── 生成（基于真实扫描元素）───────────────────────────────
@@ -104,6 +112,10 @@ const server = http.createServer(async (req, res) => {
         model: result.model,
         fallback: result.fallback,
         droppedTargets: result.droppedTargets || [],
+        expected: result.expected || 0,
+        batches: result.batches || 0,
+        warnings: result.warnings || [],
+        coverage: result.coverage || {},
         target: {
           name: t.name, url: t.url, mode: t.mode,
           login: !!(t.login && t.login.enabled),
@@ -116,7 +128,7 @@ const server = http.createServer(async (req, res) => {
           elements: scan.elements,
           scannedAt: scan.scannedAt,
           probeLog: scan.probeLog,
-          pages: scan.pages || [],
+          pages: pageSummary(scan.pages),
           login: scan.login,
           targetName: scan.targetName,
           targetMode: scan.targetMode,

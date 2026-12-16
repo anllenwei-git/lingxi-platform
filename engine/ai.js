@@ -32,7 +32,7 @@ function elementsText() {
   return DEMO_ELEMENTS.map(e => `- ${e.testid} [${e.role}] "${e.text}" — ${e.desc}`).join('\n');
 }
 
-function systemPrompt(elementsText) {
+function batchSystemPrompt(menuText, elementsText) {
   return `你是资深测试工程师，根据【从真实页面 DOM 扫描到的元素清单】，为被测 Web 应用生成精准、可执行的端到端测试用例。
 严格按 JSON 输出，不要 Markdown 代码块，不要解释。
 用例结构：
@@ -40,6 +40,7 @@ function systemPrompt(elementsText) {
   "cases": [
     {
       "name": "用例名称",
+      "page": "该用例主要验证的页面名（落地页 或 页面：X 的 X）",
       "priority": "P0|P1|P2",
       "steps": [
         {"action": "click|fill|select|assert", "target": "清单里的 target 值", "value": "可选", "intent": "中文意图描述"}
@@ -47,50 +48,112 @@ function systemPrompt(elementsText) {
     }
   ]
 }
-action 说明：click=点击按钮/菜单/链接/行操作；fill=在输入框填写 value；select=选择下拉/单选/复选，value 用清单里的可选项；assert=断言目标元素文本包含 value。
+action 说明：click=点击按钮/菜单/标签页/链接；fill=在输入框填写 value；select=选择原生下拉，value 用清单里的可选项；assert=断言目标元素文本包含 value。
 target 规则（必须严格遵守）：
+0. 每条用例必须带 page 字段，取值是本次任务列出的页面名之一（落地页写「落地页」；从落地页出发操作其它页面的写目标页面名）；本次列出的每个页面都必须按“页面：条数”要求产出用例，不得遗漏任何页面；
 1. target 必须逐字等于清单中某个 target="..." 引号里面的值，不得杜撰；
 2. 不要写选择器，不要带 css=/xpath=/方括号/属性名（如不要写 [aria-label="xxx"]、text="xxx"、aria-label="xxx"）；
-3. 只选清单中真实存在、语义明确的元素，优先主操作（新建/新增/搜索/查询/筛选/保存/提交/编辑/切换/分页/菜单入口等）；
+3. 只选清单中真实存在、语义明确的元素，优先主操作（新建/新增/搜索/查询/筛选/保存/提交/编辑/切换/分页/菜单入口等）；不要用删除/批量/导入/导出/退出类元素；
 4. 用例必须从【落地页】开始：如果要用到某个【页面：X】里的元素，必须先在前面的步骤里 click【菜单导航】中对应的页面菜单项（菜单名与页面名一致的，如 target="X"）进入该页面；不要跳过菜单直接操作其他页面的元素；
 5. 【菜单导航】里标注“展开子菜单（只展开，不进入页面）”的项点击后只会展开子菜单，不会进入页面；要进入其下的页面（如 Playwright用例/公共用例/公共参数等），需先 click 父菜单展开，再 click 对应的子菜单项；
-5. 操作后新弹出的弹窗/下拉里的元素如果没有出现在清单里，就不要假设它们存在，改用清单中确定存在的元素做断言。
-生成 2 条用例：第 1 条覆盖一个可验证的主流程，第 2 条覆盖一个校验/边界/异常流程（如同一页面内空值提交、筛选无结果、展开/收起、切换标签等）。
-每条 3~8 步，每步 intent 用中文写清用户视角的意图；assert 的 value 写期望包含的真实文本。
+6. 标注【弹窗】的元素只存在于弹窗/抽屉里，不能直接操作：必须先在所属页面 click 打开它的按钮（如 新建项目/新建用例/新建参数），再操作弹窗里的字段和按钮；
+7. 标注【必填】的输入框是必填项，可据此设计“不填写直接提交”的校验类场景；标注 <select> 且有“可选项”的才用 select；其余输入框（input/textarea，含 role=combobox 的下拉输入框）用 fill，value 填合理的测试值（如 名称/地址/描述/数字）；
+8. target 形如 标题:xxx / 表头:xxx / 文本:xxx（页面标题、卡片标题、表格列名、空状态文案）的是稳定文案，适合做 assert 的 target，必须整串照抄（含前缀），value 写冒号后的真实文案或其中短词；标注 标签页:xxx 的既可 click 切换，也可 assert；不要断言统计数字、百分比、时间等会变化的动态值；不要对输入框（input/textarea）做 assert 断言已填值，断言只能针对页面上的文案元素；
+9. 每步 3~8 步为宜，intent 用中文写清用户视角意图。
 
-【真实扫描元素清单】
+${menuText ? menuText + '\n\n' : ''}【真实扫描元素清单】
 ${elementsText}`;
 }
 
-const USER_PROMPT = `请基于 system 消息里的【真实扫描元素清单】生成 2 条精准、可执行的用例：
-1) 一条覆盖核心主流程；
-2) 一条覆盖校验/边界/异常流程。
-target 必须逐字使用清单里的 target 值，不得杜撰，也不要写选择器。每步 intent 用中文写清楚，assert 的 value 写期望包含的真实文本。
-只输出 JSON。`;
-
-async function generateWithLLM(cfg, elementsText) {
-  const url = cfg.baseUrl.replace(/\/$/, '') + '/chat/completions';
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
-    body: JSON.stringify({
-      model: cfg.model,
-      messages: [
-        { role: 'system', content: systemPrompt(elementsText) },
-        { role: 'user', content: USER_PROMPT },
-      ],
-      temperature: 0.2,
-    }),
+// 按页面把用例任务分批，避免单次输出过长被截断
+function planBatches(pages) {
+  const units = (pages || []).filter(p => p.lines && p.lines.length).map(p => ({
+    ...p, count: p.want || ((p.inputs > 0 || p.dialogs > 0) ? 2 : 1),
+  }));
+  const batches = [];
+  let cur = [], curCount = 0, curLines = 0;
+  units.forEach(u => {
+    if (cur.length && (curCount + u.count > 6 || curLines + u.lines.length > 110)) {
+      batches.push(cur); cur = []; curCount = 0; curLines = 0;
+    }
+    cur.push(u); curCount += u.count; curLines += u.lines.length;
   });
+  if (cur.length) batches.push(cur);
+  return batches;
+}
+
+function batchUserPrompt(batch, total, note) {
+  const lines = batch.map(b => `- ${b.isLanding ? '落地页' : '页面：' + b.page}：必须产出 ${b.count} 条（page 字段写「${b.isLanding ? '落地页' : b.page}」；${b.count > 1 ? '1 条主流程 + 1 条校验/边界流程' : '1 条覆盖该页主要操作或展示'}）`);
+  return `请为以下页面生成用例，共 ${total} 条（每个页面按要求条数逐页产出，一条都不能少）：
+${lines.join('\n')}
+
+硬要求：
+0. 每条用例都带 page 字段，且每个列出的页面都要有对应条数的用例；cases 总数必须等于 ${total}；
+1. 每条用例都必须从落地页（登录后的默认页面）开始；若用到【页面：X】里的元素，必须先 click 菜单导航里进入 X 的菜单项（子菜单先展开父菜单）；
+2. 带【弹窗】标记的元素只能在该页面先 click 打开弹窗的按钮（如 新建项目/新建用例/新建参数）后再操作；弹窗内操作完可继续在同页做断言；
+3. 有【必填】的输入框可设计“不填写直接提交”的校验场景；标注 <select> 且有“可选项”的才用 select，其余输入框用 fill 填合理测试值；
+4. 每条 3~8 步，场景不要重复；assert 的 target 优先用 标题:xxx / 表头:xxx / 标签页:xxx / 文本:xxx（整串照抄含前缀），value 写冒号后的真实文案或短词，不要断言数字/百分比/时间，不要对输入框做 assert；
+5. 不要使用清单之外的 target；不要用删除/批量/导入/导出/退出类元素。
+${note ? note + '\n' : ''}只输出 JSON：{"cases":[...]}`;
+}
+
+// 宽松修复 LLM 常见 JSON 小毛病：字符串内裸换行/制表符、中文引号、尾随逗号
+function repairJson(s) {
+  let out = '', inStr = false, esc = false;
+  for (const ch of String(s || '')) {
+    if (inStr) {
+      if (esc) { out += ch; esc = false; continue; }
+      if (ch === '\\') { out += ch; esc = true; continue; }
+      if (ch === '"') { inStr = false; out += ch; continue; }
+      if (ch === '\n') { out += '\\n'; continue; }
+      if (ch === '\r') continue;
+      if (ch === '\t') { out += '\\t'; continue; }
+      out += ch;
+    } else {
+      if (ch === '"') { inStr = true; out += ch; continue; }
+      if (ch === '“' || ch === '”') { inStr = true; out += '"'; continue; }
+      out += ch;
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
+async function callLLM(cfg, system, user) {
+  const url = cfg.baseUrl.replace(/\/$/, '') + '/chat/completions';
+  let resp;
+  try {
+    resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        temperature: 0.2,
+        max_tokens: 4096,
+      }),
+      signal: AbortSignal.timeout(120000),
+    });
+  } catch (e) {
+    throw new Error('请求失败：' + e.message);
+  }
   if (!resp.ok) {
-    const t = await resp.text();
-    throw new Error(`LLM ${resp.status}: ${t.slice(0, 200)}`);
+    const t = await resp.text().catch(() => '');
+    throw new Error(`LLM ${resp.status}: ${t.slice(0, 160)}`);
   }
   const data = await resp.json();
-  let content = data.choices[0].message.content.trim();
-  content = content.replace(/^```(json)?\n?/i, '').replace(/```$/, '').trim();
-  const parsed = JSON.parse(content);
-  return { cases: parsed.cases, source: 'llm', model: cfg.model };
+  let content = String((((data.choices || [])[0] || {}).message || {}).content || '').trim();
+  content = content.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+  try { return JSON.parse(content); } catch (e1) {
+    try { return JSON.parse(repairJson(content)); } catch (e2) {
+      const m = content.match(/\{[\s\S]*\}/);
+      if (m) {
+        try { return JSON.parse(repairJson(m[0])); } catch (e3) {
+          throw new Error('返回不是合法 JSON：' + String(e3.message || e3).slice(0, 60));
+        }
+      }
+      throw new Error('返回不是合法 JSON：' + String(e2.message || e2).slice(0, 60));
+    }
+  }
 }
 
 // 演示模式：内置精准用例（与真实 LLM 输出同结构），保证离线可跑通
@@ -155,6 +218,8 @@ function normalizeTarget(raw, idx) {
   if (idx.values.has(t)) return t;
   const u = unquote(t);
   if (idx.values.has(u)) return u;
+  // 模型偶尔会省略语义前缀（表头:/标题:/标签页:/文本:），能补回真实 target 就归一
+  for (const p of ['表头:', '标题:', '标签页:', '文本:']) if (idx.values.has(p + u)) return p + u;
   if (idx.selToValue.has(t)) return idx.selToValue.get(t);
   if (idx.selToValue.has(u)) return idx.selToValue.get(u);
   const stripped = u.replace(/^(css|xpath)=/, '').trim();
@@ -176,6 +241,7 @@ function sanitize(result, scannedElements) {
   const droppedDetail = [];
   const cases = (result.cases || []).filter(c => c && c.steps).map(c => ({
     name: c.name || '未命名用例',
+    page: typeof c.page === 'string' ? c.page.trim() : '',
     priority: ['P0', 'P1', 'P2'].includes(c.priority) ? c.priority : 'P1',
     steps: c.steps.map(s => {
       if (!s) return null;
@@ -285,26 +351,134 @@ function generateDemoFromScan(scannedElements) {
 async function generateCases(forceDemo = false, scanned) {
   const cfg = loadConfig();
   const scannedElements = (scanned && scanned.elements) || null;
-  const promptText = scannedElements ? require('./scanner').elementsToPrompt(scannedElements) : elementsText();
 
   if (!forceDemo && cfg.mode === 'llm' && cfg.baseUrl && cfg.apiKey && cfg.model) {
-    try {
-      const r = await generateWithLLM(cfg, promptText);
-      const safe = sanitize({ ...r, source: 'llm', model: cfg.model }, scannedElements);
-      if (safe.cases.length) return safe;
-      // 模型输出全部未通过真实元素校验：用内置引擎兜底，仍保留剔除记录供查看
+    if (!scannedElements) {
+      // 无真实扫描上下文的兼容路径
+      try {
+        const raw = await callLLM(cfg, batchSystemPrompt('', elementsText()), '请生成 2 条用例，只输出 JSON：{"cases":[...]}');
+        const safe = sanitize({ cases: (raw && raw.cases) || [] }, null);
+        if (safe.cases.length) return { ...safe, source: 'llm', model: cfg.model };
+      } catch (e) { /* 走演示兜底 */ }
+      return generateDemoFromScan(null);
+    }
+
+    const loc = require('./locator');
+    const model = loc.buildPromptModel(scannedElements, scanned && scanned.pages);
+    const batches = planBatches(model.pages);
+    if (batches.length) {
+      const all = [], dropped = [], warnings = [];
+      const expected = batches.reduce((a, b) => a + b.reduce((x, y) => x + y.count, 0), 0);
+      const landing = model.pages.find(p => p.isLanding);
+      const blockOf = x => `【${x.isLanding ? '落地页（登录后默认进入，用例从这里开始）' : '页面：' + x.page + '（需先点击菜单进入）'}】\n` + x.lines.join('\n');
+      const pageNames = model.pages.map(p => p.page);
+
+      // 统一的单批生成：system=菜单+本批页面元素（附落地页），user=逐页条数要求
+      const runUnits = async (units, note) => {
+        let batchText = units.map(blockOf).join('\n\n');
+        // 每个批次都带上落地页元素，保证用例能从落地页起步/落回断言
+        if (landing && !units.some(x => x.isLanding)) batchText = blockOf(landing) + '\n\n' + batchText;
+        const system = batchSystemPrompt(model.menuText, batchText);
+        const user = batchUserPrompt(units, units.reduce((a, x) => a + x.count, 0), note);
+        const raw = await callLLM(cfg, system, user);
+        const safe = sanitize({ cases: (raw && raw.cases) || [] }, scannedElements);
+        dropped.push(...safe.droppedTargets);
+        return safe.cases;
+      };
+
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < batches.length) {
+          const b = batches[cursor++];
+          try {
+            const got = await runUnits(b, '');
+            got.forEach(c => all.push(c));
+            if (!got.length) warnings.push(`批次(${b.map(x => x.page).join('/')}) 输出未通过校验`);
+          } catch (e) {
+            warnings.push(`批次(${b.map(x => x.page).join('/')}) 失败：${String(e.message || e).slice(0, 90)}`);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, batches.length) }, worker));
+
+      if (all.length) {
+        // 覆盖率校验：每条用例按 page 字段（缺失时按“该页独有 target”反推）归页，漏页的做定向补生成（最多 2 轮）
+        const uniqTargetPage = new Map();
+        model.pages.forEach(p => {
+          p.lines.forEach(l => {
+            const m = l.match(/target="([^"]+)"/);
+            if (!m) return;
+            const t = m[1];
+            if (uniqTargetPage.has(t) && uniqTargetPage.get(t) !== p.page) uniqTargetPage.set(t, null);
+            else uniqTargetPage.set(t, p.page);
+          });
+        });
+        const matchPage = raw => {
+          const s = String(raw || '').replace(/^页面[:：]/, '').trim();
+          if (!s) return '';
+          const hit = pageNames.find(n => n === s) || pageNames.find(n => s.includes(n) || n.includes(s));
+          return hit || '';
+        };
+        const inferPage = c => {
+          const votes = new Map();
+          c.steps.forEach(s => {
+            const pg = uniqTargetPage.get(s.target);
+            if (pg) votes.set(pg, (votes.get(pg) || 0) + 1);
+          });
+          let best = '', n = 0;
+          votes.forEach((v, k) => { if (v > n) { best = k; n = v; } });
+          return best;
+        };
+        const tagPages = () => {
+          const counts = new Map(pageNames.map(n => [n, 0]));
+          all.forEach(c => {
+            let pg = matchPage(c.page);
+            if (!pg) { pg = inferPage(c); c.page = pg; }
+            if (pg && counts.has(pg)) counts.set(pg, counts.get(pg) + 1);
+          });
+          return counts;
+        };
+        let counts = tagPages();
+        for (let round = 0; round < 2; round++) {
+          const deficits = model.pages
+            .map(p => ({ ...p, have: counts.get(p.page) || 0 }))
+            .filter(p => p.have === 0 || (p.have < p.count && round === 0))
+            .map(p => ({ ...p, want: Math.max(1, p.count - p.have) }));
+          if (!deficits.length) break;
+          const missNames = deficits.map(p => p.page).join('、');
+          const note = `注意：上一轮遗漏了这些页面/条数不足：${missNames}。本轮必须为每个列出的页面补齐对应条数的用例，page 字段严格写对应的页面名。`;
+          const subBatches = planBatches(deficits);
+          const results = await Promise.all(subBatches.map(async b => {
+            try { return await runUnits(b, note); }
+            catch (e) { warnings.push(`补生成(${b.map(x => x.page).join('/')}) 失败：${String(e.message || e).slice(0, 80)}`); return []; }
+          }));
+          results.forEach(list => list.forEach(c => all.push(c)));
+          counts = tagPages();
+        }
+        const stillMissing = model.pages.filter(p => !(counts.get(p.page) > 0)).map(p => p.page);
+        if (stillMissing.length) warnings.push(`仍有页面未生成用例：${stillMissing.join('、')}`);
+
+        const seen = new Set();
+        const cases = [];
+        all.forEach(c => {
+          const k = c.name + '|' + c.steps.map(s => s.action + ':' + s.target + ':' + s.value).join(',');
+          if (seen.has(k)) return;
+          seen.add(k);
+          cases.push(c);
+        });
+        const coverage = {};
+        counts.forEach((v, k) => { coverage[k] = v; });
+        if (warnings.length && cases.length) {
+          return { source: 'llm', model: cfg.model, cases, droppedTargets: dropped, expected, batches: batches.length, warnings, coverage, fallback: warnings.join('；') };
+        }
+        return { source: 'llm', model: cfg.model, cases, droppedTargets: dropped, expected, batches: batches.length, warnings, coverage };
+      }
       const d = generateDemoFromScan(scannedElements);
-      d.fallback = `模型输出均未通过真实元素校验（剔除 ${safe.droppedTargets.length} 个），已用内置引擎兜底`;
-      d.droppedTargets = safe.droppedTargets;
-      d.droppedDetail = safe.droppedDetail;
-      return d;
-    } catch (e) {
-      const d = generateDemoFromScan(scannedElements);
-      d.fallback = 'LLM 调用失败：' + e.message;
+      d.fallback = 'LLM 分批次生成均未产出有效用例：' + warnings.slice(0, 2).join('；');
       return d;
     }
   }
   return generateDemoFromScan(scannedElements);
 }
 
-module.exports = { loadConfig, saveConfig, maskKey, generateCases, sanitize, DEMO_ELEMENTS };
+module.exports = { loadConfig, saveConfig, maskKey, generateCases, sanitize, planBatches, DEMO_ELEMENTS };
