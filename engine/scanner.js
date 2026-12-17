@@ -82,7 +82,7 @@ async function autoLogin(page, username, password, attrs) {
       if (!hit) throw new Error('自动识别登录定位失败：' + st.target);
       const act = ACTIONS[st.action] || ACTIONS.click;
       const detail = await act.run(page, hit.locator, st);
-      evidence.push({ intent: st.intent, target: st.target, selector: hit.used.selector, detail, screenshot: '' });
+      evidence.push({ action: st.action, value: st.value || '', intent: st.intent, target: st.target, selector: hit.used.selector, detail, screenshot: '' });
       await page.waitForTimeout(260);
     }
     await page.waitForTimeout(1000);
@@ -370,4 +370,4 @@ async function scanPage(urlOverride, options = {}) {
   };
 }
 
-module.exports = { scanPage, elementsToPrompt: locator.elementsToPrompt, performLogin };
+module.exports = { scanPage, elementsToPrompt: locator.elementsToPrompt, performLogin, autoLogin, passwordInputVisible };

@@ -1,7 +1,7 @@
 {
   "mode": "real",
-  "name": "UI自动化测试平台",
-  "url": "http://localhost:5173/login",
+  "name": "SauceDemo 真实电商站点",
+  "url": "https://www.saucedemo.com",
   "attrs": [
     "data-testid",
     "data-test",
@@ -15,19 +15,19 @@
     "steps": [
       {
         "action": "fill",
-        "target": "用户名",
+        "target": "username",
         "value": "",
         "intent": "填写用户名"
       },
       {
         "action": "fill",
-        "target": "密码",
+        "target": "password",
         "value": "",
         "intent": "填写密码"
       },
       {
         "action": "click",
-        "target": "登录",
+        "target": "login-button",
         "intent": "点击登录按钮"
       }
     ]

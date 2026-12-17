@@ -18,10 +18,20 @@ function get() {
   catch { return { mode: 'builtin' }; }
 }
 
-function readLocalCreds() {
+function originOf(url) {
+  try { return new URL(String(url)).origin; } catch { return String(url || ''); }
+}
+
+// 支持按目标站点存账密：byTarget[完整URL 或 origin] 优先于通用 creds；
+// 这样在 SauceDemo 与本地平台之间切换时不会互相覆盖账号密码
+function readLocalCreds(t) {
   try {
     const local = JSON.parse(fs.readFileSync(LOCAL_PATH, 'utf8'));
-    return (local && local.login && local.login.creds) || {};
+    const login = (local && local.login) || {};
+    const by = login.byTarget || {};
+    const key = t && t.url ? String(t.url) : '';
+    const scoped = (key && by[key]) || (key && by[originOf(key)]) || {};
+    return { ...(login.creds || {}), ...scoped };
   } catch { return {}; }
 }
 
@@ -29,13 +39,23 @@ function save(cfg) {
   const clean = JSON.parse(JSON.stringify(cfg || {}));
   // 抽走登录账密到本地忽略文件，仓库内配置只保留结构
   if (clean.login && Array.isArray(clean.login.steps)) {
-    const creds = readLocalCreds();
+    let local = {};
+    try { local = JSON.parse(fs.readFileSync(LOCAL_PATH, 'utf8')); } catch {}
+    const login = local.login || {};
+    const found = {};
     clean.login.steps.forEach(s => {
-      if (s.action === 'fill' && s.value && isUserTarget(s.target)) creds.username = String(s.value);
-      if (s.action === 'fill' && s.value && isPassTarget(s.target)) creds.password = String(s.value);
+      if (s.action === 'fill' && s.value && isUserTarget(s.target)) found.username = String(s.value);
+      if (s.action === 'fill' && s.value && isPassTarget(s.target)) found.password = String(s.value);
     });
-    if (Object.keys(creds).length) {
-      fs.writeFileSync(LOCAL_PATH, JSON.stringify({ login: { creds } }, null, 2), 'utf8');
+    if (Object.keys(found).length) {
+      const key = clean.url ? String(clean.url) : '';
+      if (key) {
+        login.byTarget = login.byTarget || {};
+        login.byTarget[key] = { ...(login.byTarget[key] || {}), ...found };
+      } else {
+        login.creds = { ...(login.creds || {}), ...found };
+      }
+      fs.writeFileSync(LOCAL_PATH, JSON.stringify({ login }, null, 2), 'utf8');
     }
     clean.login.steps = clean.login.steps.map(s =>
       (s.action === 'fill' && (isUserTarget(s.target) || isPassTarget(s.target))) ? { ...s, value: '' } : s);
@@ -46,7 +66,7 @@ function save(cfg) {
 
 function applyCreds(t) {
   if (!t || !t.login || !Array.isArray(t.login.steps)) return t;
-  const creds = { ...readLocalCreds() };
+  const creds = { ...readLocalCreds(t) };
   if (process.env.LX_LOGIN_USER) creds.username = process.env.LX_LOGIN_USER;
   if (process.env.LX_LOGIN_PASS) creds.password = process.env.LX_LOGIN_PASS;
   if (!Object.keys(creds).length) return t;
